@@ -21,7 +21,7 @@ export interface UserProfile {
         responsibilities: string[];
     };
 
-    skills: string[];
+    skills: Set<string>;
 
     links: {
         linkedin: string;

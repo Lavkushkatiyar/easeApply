@@ -1,5 +1,5 @@
 
-import { Input } from "../../components/input";
+import { Input } from "../../components/Input";
 
 interface EducationInformationProps {
     education: {

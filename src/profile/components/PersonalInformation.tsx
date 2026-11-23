@@ -1,6 +1,6 @@
 
 import type { UserProfile } from "../profile.types";
-import {Input} from "../../components/input";
+import {Input} from "../../components/Input";
 
 type PersonalFields = Pick<
     UserProfile,

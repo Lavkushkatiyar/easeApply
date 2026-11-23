@@ -26,7 +26,7 @@ function createEmptyProfile(): UserProfile {
             responsibilities: [""],
         },
 
-        skills: [],
+        skills: new Set<string>,
 
         links: {
             linkedin: "",
@@ -67,7 +67,7 @@ export const useProfile = () => {
 
     }, [])
 
-    const saveProfile = async (): Promise<void> =>{
+    const saveProfile = async (): Promise<void> => {
         setIsSaving(true);
         setError(null);
         setSuccessMessage("");
@@ -84,57 +84,64 @@ export const useProfile = () => {
     }
 
 
-function updateProfileField<K extends keyof UserProfile>(
-    field: K,
-    value: UserProfile[K]
-): void {
-    setProfile((previousProfile) => ({
-        ...previousProfile,
-        [field]: value
-    }));
-}
-
-function updateEducationField<K extends keyof UserProfile["education"]>(
-    field: K,
-    value: UserProfile["education"][K]
-): void {
-    setProfile((previousProfile) => ({
-        ...previousProfile,
-        education: {
-            ...previousProfile.education,
+    function updateProfileField<K extends keyof UserProfile>(
+        field: K,
+        value: UserProfile[K]
+    ): void {
+        setProfile((previousProfile) => ({
+            ...previousProfile,
             [field]: value
-        }
-    }));
-}
+        }));
+    }
 
-function updateExperienceField<K extends keyof UserProfile["experience"]>(
-    field: K,
-    value: UserProfile["experience"][K]
-): void {
-    setProfile((previousProfile) => ({
-        ...previousProfile,
-        experience: {
-            ...previousProfile.experience,
-            [field]: value
-        }
-    }));
-}
+    function updateEducationField<K extends keyof UserProfile["education"]>(
+        field: K,
+        value: UserProfile["education"][K]
+    ): void {
+        setProfile((previousProfile) => ({
+            ...previousProfile,
+            education: {
+                ...previousProfile.education,
+                [field]: value
+            }
+        }));
+    }
 
-function updateLinksField<K extends keyof UserProfile["links"]>(
-    field: K,
-    value: UserProfile["links"][K]
-): void {
-    setProfile((previousProfile) => ({
-        ...previousProfile,
-        links: {
-            ...previousProfile.links,
-            [field]: value
-        }
-    }));
-}
+    function updateExperienceField<K extends keyof UserProfile["experience"]>(
+        field: K,
+        value: UserProfile["experience"][K]
+    ): void {
+        setProfile((previousProfile) => ({
+            ...previousProfile,
+            experience: {
+                ...previousProfile.experience,
+                [field]: value
+            }
+        }));
+    }
+
+    function updateLinksField<K extends keyof UserProfile["links"]>(
+        field: K,
+        value: UserProfile["links"][K]
+    ): void {
+        setProfile((previousProfile) => ({
+            ...previousProfile,
+            links: {
+                ...previousProfile.links,
+                [field]: value
+            }
+        }));
+    }
+
+    function updateSkillsField(newSkills: string[]): void {
+        setProfile((previousProfile) => ({
+            ...previousProfile,
+            skills: new Set(newSkills)
+        }));
+    }
 
 
- return {
+    return {
         profile,
         setProfile,
         isLoading,
@@ -145,7 +152,8 @@ function updateLinksField<K extends keyof UserProfile["links"]>(
         updateProfileField,
         updateEducationField,
         updateExperienceField,
-        updateLinksField
+        updateLinksField,
+         updateSkillsField
     };
 
 

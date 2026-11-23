@@ -3,6 +3,7 @@ import { useProfile } from "../hooks/useProfile";
 import { PersonalInformation } from "./components/PersonalInformation";
 import { EducationInformation } from "./components/EducationInformation";
 import { ProfessionalExperience } from "./components/ProfessionalExperience";
+import { SkillsInformation } from "./components/SkillsInformation";
 
 export const Profile = () => {
     const {
@@ -15,7 +16,8 @@ export const Profile = () => {
         updateProfileField,
         updateEducationField,
         updateExperienceField,
-        updateLinksField
+        updateLinksField,
+        updateSkillsField
     } = useProfile();
 
     const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -66,6 +68,12 @@ export const Profile = () => {
                         onFieldChange={(field, value) =>
                             updateExperienceField(field, value)
                         }
+                    />
+                    <SkillsInformation
+                        skills={profile.skills}
+                        onSkillsChange={(skills) => {
+                            updateSkillsField([...skills]);
+                        }}
                     />
 
                     {error && (
