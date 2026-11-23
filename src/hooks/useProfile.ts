@@ -82,6 +82,58 @@ export const useProfile = () => {
             setIsSaving(false);
         }
     }
+
+
+function updateProfileField<K extends keyof UserProfile>(
+    field: K,
+    value: UserProfile[K]
+): void {
+    setProfile((previousProfile) => ({
+        ...previousProfile,
+        [field]: value
+    }));
+}
+
+function updateEducationField<K extends keyof UserProfile["education"]>(
+    field: K,
+    value: UserProfile["education"][K]
+): void {
+    setProfile((previousProfile) => ({
+        ...previousProfile,
+        education: {
+            ...previousProfile.education,
+            [field]: value
+        }
+    }));
+}
+
+function updateExperienceField<K extends keyof UserProfile["experience"]>(
+    field: K,
+    value: UserProfile["experience"][K]
+): void {
+    setProfile((previousProfile) => ({
+        ...previousProfile,
+        experience: {
+            ...previousProfile.experience,
+            [field]: value
+        }
+    }));
+}
+
+function updateLinksField<K extends keyof UserProfile["links"]>(
+    field: K,
+    value: UserProfile["links"][K]
+): void {
+    setProfile((previousProfile) => ({
+        ...previousProfile,
+        links: {
+            ...previousProfile.links,
+            [field]: value
+        }
+    }));
+}
+
+
  return {
         profile,
         setProfile,
@@ -89,7 +141,11 @@ export const useProfile = () => {
         isSaving,
         error,
         successMessage,
-        saveProfile
+        saveProfile,
+        updateProfileField,
+        updateEducationField,
+        updateExperienceField,
+        updateLinksField
     };
 
 
