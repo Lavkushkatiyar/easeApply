@@ -13,22 +13,25 @@ export function SkillsInformation({
 }: SkillsInformationProps) {
     const [newSkill, setNewSkill] = useState("");
 
-    function addSkill(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+    function addSkill() {
+        const skill = newSkill.trim();
 
-    const skill = newSkill.trim();
+        if (!skill || skills.has(skill)) {
+            return;
+        }
 
-    if (!skill || skills.has(skill)) {
-        return;
+        const updatedSkills = new Set(skills);
+        updatedSkills.add(skill);
+
+        onSkillsChange(updatedSkills);
+        setNewSkill("");
     }
 
-    onSkillsChange(new Set([...skills, skill]));
-    setNewSkill("");
-}
     function removeSkill(skillToRemove: string) {
-onSkillsChange(
-    new Set([...skills].filter((item) => item !== skillToRemove))
-);
+        const updatedSkills = new Set(skills);
+        updatedSkills.delete(skillToRemove);
+
+        onSkillsChange(updatedSkills);
     }
 
     return (
@@ -42,7 +45,7 @@ onSkillsChange(
                 </p>
             </div>
 
-            <form onSubmit={addSkill} className="flex items-end gap-3">
+            <div className="flex items-end gap-3">
                 <div className="flex-1">
                     <Input
                         id="newSkill"
@@ -56,12 +59,13 @@ onSkillsChange(
                 </div>
 
                 <button
-                    type="submit"
+                    type="button"
+                    onClick={addSkill}
                     className="rounded-lg bg-[#286747] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#205438]"
                 >
                     Add
                 </button>
-            </form>
+            </div>
 
             <div className="flex flex-wrap gap-2">
                 {[...skills].map((skill) => (
