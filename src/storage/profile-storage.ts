@@ -3,21 +3,36 @@ import type { UserProfile } from "../profile/profile.types";
 
 const PROFILE_STORAGE_KEY = "userProfile";
 
-export const saveProfile = async (
+interface StoredProfile extends Omit<UserProfile, "skills"> {
+    skills?: string[];
+}
+export async function saveProfile(
     profile: UserProfile
-): Promise<void> => {
-    await chrome.storage.local.set({
-        [PROFILE_STORAGE_KEY]: profile
-    });
-};
+): Promise<void> {
+    const profileToSave = {
+        ...profile,
+        skills: Array.from(profile.skills)
+    };
 
-export const getProfile = async (): Promise<UserProfile | null> => {
+    await chrome.storage.local.set({
+        [PROFILE_STORAGE_KEY]: profileToSave
+    });
+}
+
+export async function getProfile(): Promise<UserProfile | null> {
     const result = await chrome.storage.local.get(PROFILE_STORAGE_KEY);
 
-    const profile = result[PROFILE_STORAGE_KEY] as UserProfile | undefined;
+    const storedProfile = result[PROFILE_STORAGE_KEY] as StoredProfile | undefined;
 
-    return profile ?? null;
-};
+    if (!storedProfile) {
+        return null;
+    }
+
+    return {
+        ...storedProfile,
+        skills: new Set(storedProfile.skills)
+    };
+}
 
 export const deleteProfile = async (): Promise<void> => {
     await chrome.storage.local.remove(PROFILE_STORAGE_KEY);

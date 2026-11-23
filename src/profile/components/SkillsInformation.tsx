@@ -14,17 +14,17 @@ export function SkillsInformation({
     const [newSkill, setNewSkill] = useState("");
 
     function addSkill(event: React.FormEvent<HTMLFormElement>) {
-        event.preventDefault();
+    event.preventDefault();
 
-        const skill = newSkill.trim();
+    const skill = newSkill.trim();
 
-        if (!skill || !skills.has(skill)) {
-            return;
-        }
-
-onSkillsChange(new Set([...skills, skill]));        setNewSkill("");
+    if (!skill || skills.has(skill)) {
+        return;
     }
 
+    onSkillsChange(new Set([...skills, skill]));
+    setNewSkill("");
+}
     function removeSkill(skillToRemove: string) {
 onSkillsChange(
     new Set([...skills].filter((item) => item !== skillToRemove))

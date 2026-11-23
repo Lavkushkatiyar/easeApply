@@ -10,8 +10,8 @@ interface ProfessionalExperienceProps {
         responsibilities: string[];
     };
     onFieldChange: (
-        field: "company" | "jobTitle"  | "startDate" | "endDate" | "responsibilities",
-        value: string |  string[] 
+        field: "company" | "jobTitle" | "startDate" | "endDate" | "responsibilities",
+        value: string | string[]
     ) => void;
 }
 
