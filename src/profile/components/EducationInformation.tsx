@@ -74,6 +74,15 @@ export const EducationInformation = ({
                     }
                 />
             </div>
+            <Input
+                id="fieldOfStudy"
+                label="field of study"
+                value={education.fieldOfStudy}
+                placeholder="e.g. BCA, B.Tech, Diploma"
+                onChange={(event) =>
+                    onFieldChange("fieldOfStudy", event.target.value)
+                }
+            />
         </section>
     );
 }

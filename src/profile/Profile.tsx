@@ -2,7 +2,7 @@
 import { useProfile } from "../hooks/useProfile";
 import { PersonalInformation } from "./components/PersonalInformation";
 import { EducationInformation } from "./components/EducationInformation";
-
+import { ProfessionalExperience } from "./components/ProfessionalExperience";
 
 export const Profile = () => {
     const {
@@ -59,6 +59,12 @@ export const Profile = () => {
                         education={profile.education}
                         onFieldChange={(field, value) =>
                             updateEducationField(field, value)
+                        }
+                    />
+                    <ProfessionalExperience
+                        experience={profile.experience}
+                        onFieldChange={(field, value) =>
+                            updateExperienceField(field, value)
                         }
                     />
 
