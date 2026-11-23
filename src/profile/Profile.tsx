@@ -1,8 +1,10 @@
 
 import { useProfile } from "../hooks/useProfile";
 import { PersonalInformation } from "./components/PersonalInformation";
+import { EducationInformation } from "./components/EducationInformation";
 
-export const  Profile = ()=> {
+
+export const Profile = () => {
     const {
         profile,
         isLoading,
@@ -10,10 +12,13 @@ export const  Profile = ()=> {
         error,
         successMessage,
         saveProfile,
-        updateProfileField
+        updateProfileField,
+        updateEducationField,
+        updateExperienceField,
+        updateLinksField
     } = useProfile();
 
-    const  handleSubmit=(event: React.FormEvent<HTMLFormElement>) =>{
+    const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         void saveProfile();
     }
@@ -48,6 +53,12 @@ export const  Profile = ()=> {
                         profile={profile}
                         onFieldChange={(field, value) =>
                             updateProfileField(field, value)
+                        }
+                    />
+                    <EducationInformation
+                        education={profile.education}
+                        onFieldChange={(field, value) =>
+                            updateEducationField(field, value)
                         }
                     />
 
