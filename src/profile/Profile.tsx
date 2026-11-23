@@ -4,6 +4,7 @@ import { PersonalInformation } from "./components/PersonalInformation";
 import { EducationInformation } from "./components/EducationInformation";
 import { ProfessionalExperience } from "./components/ProfessionalExperience";
 import { SkillsInformation } from "./components/SkillsInformation";
+import { SocialLinks } from "./components/SocialLinks";
 
 export const Profile = () => {
     const {
@@ -75,6 +76,12 @@ export const Profile = () => {
                             updateSkillsField([...skills]);
                         }}
                     />
+                    <SocialLinks
+                        links={profile.links}
+                        onFieldChange={(field, value) =>
+                            updateLinksField(field, value)
+                        }
+                    />  
 
                     {error && (
                         <p className="text-sm text-red-600">
