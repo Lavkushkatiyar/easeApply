@@ -1,11 +1,23 @@
 import { detectFormFields } from "./field-detector";
-console.log("Lavkush was here");
+import { mapFields } from "./field-mapper";
+import { getProfile } from "../storage/profile-storage";
 
-console.log("[ApplyEase] Content script initialized");
+async function main(): Promise<void> {
+    const profile = await getProfile();
 
-const fields = detectFormFields();
+    if (!profile) {
+        console.warn("[ApplyEase] No saved profile found");
+        return;
+    }
 
-console.log(`[ApplyEase] Detected ${fields.length} fields`);
+    const fields = detectFormFields();
+    const mappedFields = mapFields(fields, profile);
+
+    console.log("[ApplyEase] Detected:", fields.length);
+    console.log("[ApplyEase] Mapped:", mappedFields.length);
+}
+
+void main();
 
 // console.table(
 //     fields.map((field) => ({
