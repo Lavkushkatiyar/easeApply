@@ -4,21 +4,20 @@ import { getProfile } from "../storage/profile-storage";
 import { autofillFields } from "./autofill";
 
 async function main(): Promise<void> {
-    const profile = await getProfile();
+  const profile = await getProfile();
 
-    if (!profile) {
-        console.warn("[ApplyEase] No saved profile found");
-        return;
-    }
+  if (!profile) {
+    console.warn("[ApplyEase] No saved profile found");
+    return;
+  }
 
-    const fields = detectFormFields();
-    const mappedFields = mapFields(fields, profile);
-    const filledCount = autofillFields(mappedFields);
+  const fields = detectFormFields();
+  const mappedFields = mapFields(fields, profile);
+  const filledCount = autofillFields(mappedFields);
 
-
-    console.log("[ApplyEase] Detected:", fields.length);
-    console.log("[ApplyEase] Mapped:", mappedFields.length);
-    console.log("[ApplyEase] Filled:", filledCount);
+  console.log("[ApplyEase] Detected:", fields.length);
+  console.log("[ApplyEase] Mapped:", mappedFields.length);
+  console.log("[ApplyEase] Filled:", filledCount);
 }
 
 void main();

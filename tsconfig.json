@@ -1,4 +1,3 @@
-
 {
   "compilerOptions": {
     "target": "ES2022",
@@ -9,7 +8,7 @@
     "noImplicitAny": true,
     "strictNullChecks": true,
     "noEmit": true,
-"types": ["chrome", "vite/client", "node"],
+    "types": ["chrome", "vite/client", "node"],
     "skipLibCheck": true
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "vite.config.ts"]

@@ -5,19 +5,19 @@ import { fileURLToPath } from "node:url";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
-    publicDir: false,
+  publicDir: false,
 
-    build: {
-        outDir: resolve(__dirname, "dist"),
-        emptyOutDir: false,
+  build: {
+    outDir: resolve(__dirname, "dist"),
+    emptyOutDir: false,
 
-        rollupOptions: {
-            input: resolve(__dirname, "src/content/content.ts"),
+    rollupOptions: {
+      input: resolve(__dirname, "src/content/content.ts"),
 
-            output: {
-                format: "iife",
-                entryFileNames: "content/content.js",
-            }
-        }
-    }
+      output: {
+        format: "iife",
+        entryFileNames: "content/content.js",
+      },
+    },
+  },
 });
