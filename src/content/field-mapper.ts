@@ -1,6 +1,3 @@
-
-
-
 import type { UserProfile } from "../profile/profile.types";
 import { DetectedField } from "./field-detector";
 export interface MappedField {

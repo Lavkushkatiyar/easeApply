@@ -3,11 +3,42 @@ type FormElement = MappedField["element"];
 
 const SUPPORTED_TYPES = ["text", "email", "tel", "url"];
 
-const isVisible = (element: FormElement): boolean => element.getClientRects().length > 0;
+const isVisible = (element: FormElement): boolean =>
+    element.getClientRects().length > 0;
 
-const hasValue = (element: FormElement): boolean => element.value.trim().length > 0; const isEditable = (element: FormElement): boolean => element.isConnected && !element.matches(":disabled");
+const isChoiceInput = (element: HTMLInputElement): boolean =>
+    ["radio", "checkbox"].includes(element.type);
 
-const isSupportedInput = (element: HTMLInputElement): boolean => SUPPORTED_TYPES.includes(element.type);
+const hasValue = (element: FormElement): boolean => {
+    if (
+        element instanceof HTMLInputElement &&
+        isChoiceInput(element)
+    ) {
+        return element.checked;
+    }
+
+    return element.value.trim().length > 0;
+};
+
+const hasSelectedRadio = (element: HTMLInputElement): boolean =>
+    element.name !== "" &&
+    Array.from(
+        element.getRootNode() instanceof Document
+            ? element.ownerDocument.querySelectorAll("input[type='radio']")
+            : []
+    ).some((radio) =>
+        radio instanceof HTMLInputElement &&
+        radio.name === element.name &&
+        radio.form === element.form &&
+        radio.checked
+    );
+
+const isEditable = (element: FormElement): boolean =>
+    element.isConnected && !element.matches(":disabled");
+
+const isSupportedInput = (element: HTMLInputElement): boolean =>
+    SUPPORTED_TYPES.includes(element.type);
+
 
 const isReadOnly = (
     element: HTMLInputElement | HTMLTextAreaElement
@@ -51,6 +82,67 @@ const fillInput = (
 
     return setFieldValue(element, value);
 };
+
+const setCheckedState = (
+    element: HTMLInputElement,
+    checked: boolean
+): boolean => {
+    element.checked = checked;
+    dispatchFieldEvents(element);
+
+    return element.checked === checked;
+};
+
+
+const findMatchingOption = (
+    element: HTMLSelectElement,
+    value: string
+): HTMLOptionElement | undefined =>
+    Array.from(element.options).find(
+        (option) =>
+            !option.matches(":disabled") &&
+            (option.text.trim() === value || option.value === value)
+    );
+
+
+const fillSelect = (
+    element: HTMLSelectElement,
+    value: string
+): boolean => {
+    if (element.multiple) {
+        return false;
+    }
+
+    const option = findMatchingOption(element, value);
+
+    return option !== undefined &&
+        setFieldValue(element, option.value);
+};
+
+const fillRadio =
+    (element: HTMLInputElement, value: string): boolean =>
+        (!hasSelectedRadio(element) &&
+        element.value === value &&
+        setCheckedState(element, true));
+
+const fillCheckbox =
+    (element: HTMLInputElement, value: string): boolean =>
+        element.value === value && setCheckedState(element, true);
+
+const fillChoiceInput = (element: HTMLInputElement, value: string): boolean =>{
+    if (element.type === "radio") {
+        return fillRadio(element, value);
+    }
+
+    if (element.type === "checkbox") {
+        return fillCheckbox(element, value);
+    }
+    return (
+        isSupportedInput(element) &&
+        !isReadOnly(element) &&
+        setFieldValue(element, value)
+    );
+}
 const fillField = (field: MappedField): boolean => {
     const { element, value } = field;
 
@@ -66,6 +158,9 @@ const fillField = (field: MappedField): boolean => {
         return fillTextarea(element, value);
     }
 
+    if (element instanceof HTMLSelectElement) {
+        return fillSelect(element, value);
+    }
 
     return false;
 };
