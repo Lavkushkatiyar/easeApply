@@ -18,6 +18,8 @@ export const createFieldMapping = (
         "Mobile Phone Number *": profile.phone,
         "Most Recent Company": profile.experience.company,
         "Most Recent Position Title": profile.experience.jobTitle,
+        "Responsibilities": profile.experience.responsibilities.join("\n"),
+
     };
 }
 

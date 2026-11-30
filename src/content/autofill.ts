@@ -35,6 +35,12 @@ const setFieldValue = (
     return element.value === value;
 };
 
+
+const fillTextarea = (
+    element: HTMLTextAreaElement,
+    value: string
+): boolean => !isReadOnly(element) && setFieldValue(element, value);
+
 const fillInput = (
     element: HTMLInputElement,
     value: string
@@ -56,8 +62,14 @@ const fillField = (field: MappedField): boolean => {
         return fillInput(element, value);
     }
 
+    if (element instanceof HTMLTextAreaElement) {
+        return fillTextarea(element, value);
+    }
+
+
     return false;
 };
+
 
 
 export const autofillFields = (fields: MappedField[]): number =>
