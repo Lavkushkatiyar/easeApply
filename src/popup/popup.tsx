@@ -1,3 +1,15 @@
+const getActiveTab = async () => {
+  const [tab] = await chrome.tabs.query({
+    active: true,
+    currentWindow: true,
+  });
+
+  return tab;
+};
+const handleAutofill = (): void => {
+    console.log("[ApplyEase] Autofill button clicked");
+};
+
 export default function Popup() {
   return (
     <main className="min-h-64 w-80 bg-[#FAF9F6] p-6 text-[#252923]">
@@ -16,6 +28,12 @@ export default function Popup() {
       >
         Manage profile
       </a>
+
+
+      <button className="mt-6 inline-block rounded-md bg-[#286747] px-4 py-2 text-sm font-medium text-white hover:bg-[#1F5138]"
+        onClick={handleAutofill}>
+          Autofill
+      </button>
     </main>
   );
 }
