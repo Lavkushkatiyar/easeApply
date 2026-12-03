@@ -16,8 +16,20 @@ async function main(): Promise<void> {
   const filledCount = autofillFields(mappedFields);
 
   console.log("[ApplyEase] Detected:", fields.length);
+console.table(fields.map((field) => ({
+    tagName: field.tagName,
+    type: field.type,
+    id: field.id,
+    name: field.name,
+    label: field.label,
+    placeholder: field.placeholder,
+    required: field.required
+})));
+
   console.log("[ApplyEase] Mapped:", mappedFields.length);
+  console.table(mappedFields);
   console.log("[ApplyEase] Filled:", filledCount);
+  
 }
 
 void main();
