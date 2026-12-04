@@ -17,6 +17,19 @@ const hasValue = (element: FormElement): boolean => {
   return element.value.trim().length > 0;
 };
 
+const isValidDateInputValue = (value: string): boolean => {
+  const input = document.createElement("input");
+  input.type = "date";
+  input.value = value;
+
+  return value !== "" && input.value === value;
+};
+const fillDate = (
+  element: HTMLInputElement,
+  value: string
+): boolean =>
+  isValidDateInputValue(value) && setFieldValue(element, value);
+
 const hasSelectedRadio = (element: HTMLInputElement): boolean =>
   element.name !== "" &&
   Array.from(
@@ -60,12 +73,26 @@ const setFieldValue = (element: FormElement, value: string): boolean => {
 const fillTextarea = (element: HTMLTextAreaElement, value: string): boolean =>
   !isReadOnly(element) && setFieldValue(element, value);
 
-const fillInput = (element: HTMLInputElement, value: string): boolean => {
-  if (!isSupportedInput(element) || isReadOnly(element)) {
+const fillInput = (
+  element: HTMLInputElement,
+  value: string,
+): boolean => {
+  if (isChoiceInput(element)) {
+    return fillChoiceInput(element, value);
+  }
+
+  if (isReadOnly(element)) {
     return false;
   }
 
-  return setFieldValue(element, value);
+  if (element.type === "date") {
+    return fillDate(element, value);
+  }
+
+  return (
+    isSupportedInput(element) &&
+    setFieldValue(element, value)
+  );
 };
 
 const setCheckedState = (
@@ -73,7 +100,7 @@ const setCheckedState = (
   checked: boolean,
 ): boolean => {
   element.checked = checked;
-  dispatchFieldEvents(element);  
+  dispatchFieldEvents(element);
 
   return element.checked === checked;
 };
@@ -106,7 +133,10 @@ const fillRadio = (element: HTMLInputElement, value: string): boolean =>
 const fillCheckbox = (element: HTMLInputElement, value: string): boolean =>
   element.value === value && setCheckedState(element, true);
 
-const fillChoiceInput = (element: HTMLInputElement, value: string): boolean => {
+const fillChoiceInput = (
+  element: HTMLInputElement,
+  value: string,
+): boolean => {
   if (element.type === "radio") {
     return fillRadio(element, value);
   }
@@ -114,12 +144,10 @@ const fillChoiceInput = (element: HTMLInputElement, value: string): boolean => {
   if (element.type === "checkbox") {
     return fillCheckbox(element, value);
   }
-  return (
-    isSupportedInput(element) &&
-    !isReadOnly(element) &&
-    setFieldValue(element, value)
-  );
+
+  return false;
 };
+
 const fillField = (field: MappedField): boolean => {
   const { element, value } = field;
 
@@ -134,13 +162,10 @@ const fillField = (field: MappedField): boolean => {
   if (element instanceof HTMLTextAreaElement) {
     return fillTextarea(element, value);
   }
-  if (element instanceof HTMLInputElement && isChoiceInput(element)) {
-    return fillChoiceInput(element, value);
-  }
+
   if (element instanceof HTMLSelectElement) {
     return fillSelect(element, value);
   }
-
 
   return false;
 };
