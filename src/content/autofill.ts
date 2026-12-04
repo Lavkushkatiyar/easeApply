@@ -52,6 +52,8 @@ const setFieldValue = (element: FormElement, value: string): boolean => {
   element.value = value;
   dispatchFieldEvents(element);
 
+
+
   return element.value === value;
 };
 
@@ -71,7 +73,7 @@ const setCheckedState = (
   checked: boolean,
 ): boolean => {
   element.checked = checked;
-  dispatchFieldEvents(element);
+  dispatchFieldEvents(element);  
 
   return element.checked === checked;
 };
@@ -132,10 +134,13 @@ const fillField = (field: MappedField): boolean => {
   if (element instanceof HTMLTextAreaElement) {
     return fillTextarea(element, value);
   }
-
+  if (element instanceof HTMLInputElement && isChoiceInput(element)) {
+    return fillChoiceInput(element, value);
+  }
   if (element instanceof HTMLSelectElement) {
     return fillSelect(element, value);
   }
+
 
   return false;
 };

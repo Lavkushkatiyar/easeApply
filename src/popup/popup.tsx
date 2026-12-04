@@ -6,8 +6,23 @@ const getActiveTab = async () => {
 
   return tab;
 };
-const handleAutofill = (): void => {
-    console.log("[ApplyEase] Autofill button clicked");
+
+const executeScript = async (tabId: number) =>
+    chrome.scripting.executeScript({
+        target: { tabId },
+        files: ["content/content.js"],
+    });
+
+const handleAutofill = async (): Promise<void> => {
+  const tab = await getActiveTab();
+
+  if (tab?.id === undefined) {
+    return;
+  }
+
+  const results = await executeScript(tab.id);
+
+  console.log(results);
 };
 
 export default function Popup() {
@@ -32,7 +47,7 @@ export default function Popup() {
 
       <button className="mt-6 inline-block rounded-md bg-[#286747] px-4 py-2 text-sm font-medium text-white hover:bg-[#1F5138]"
         onClick={handleAutofill}>
-          Autofill
+        Autofill
       </button>
     </main>
   );

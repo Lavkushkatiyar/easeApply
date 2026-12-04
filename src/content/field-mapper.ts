@@ -9,13 +9,24 @@ export const createFieldMapping = (
   profile: UserProfile,
 ): Record<string, string> => {
   return {
-    "Legal First name *": profile.firstName,
-    "Legal Last Name *": profile.lastName,
-    "Email *": profile.email,
-    "Mobile Phone Number *": profile.phone,
-    "Most Recent Company": profile.experience.company,
-    "Most Recent Position Title": profile.experience.jobTitle,
+    "First name*": profile.firstName,
+    "Last name*": profile.lastName,
+    "Email address*": profile.email,
+    "Phone number": profile.phone,
+    Institution: profile.education.institution,
+    Degree: profile.education.degree,
+    "Start date": profile.education.startDate,
+    "End date": profile.education.endDate,
+    "field of study": profile.education.fieldOfStudy,
+    Company: profile.experience.company,
+    "Job title": profile.experience.jobTitle,
+    "start date": profile.experience.startDate,
+    "end date": profile.experience.endDate,
     Responsibilities: profile.experience.responsibilities.join("\n"),
+    "Add a skill": [...profile.skills].join(", "),
+    LinkedIn: profile.links.linkedin,
+    GitHub: profile.links.github,
+    Portfolio: profile.links.portfolio,
   };
 };
 
