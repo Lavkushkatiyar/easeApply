@@ -1,3 +1,7 @@
+import { useState } from "react";
+
+
+
 const getActiveTab = async () => {
   const [tab] = await chrome.tabs.query({
     active: true,
@@ -8,10 +12,10 @@ const getActiveTab = async () => {
 };
 
 const executeScript = async (tabId: number) =>
-    chrome.scripting.executeScript({
-        target: { tabId },
-        files: ["content/content.js"],
-    });
+  chrome.scripting.executeScript({
+    target: { tabId },
+    files: ["content/content.js"],
+  });
 
 const handleAutofill = async (): Promise<void> => {
   const tab = await getActiveTab();
@@ -26,27 +30,71 @@ const handleAutofill = async (): Promise<void> => {
 };
 
 export default function Popup() {
+  const [detectedCount, setDetectedCount] = useState(25);
+  const [filledCount, setFilledCount] = useState(13);
+
+  const handleAutofill = async (): Promise<void> => {
+    const tab = await getActiveTab();
+
+    if (tab?.id === undefined) {
+      return;
+    }
+
+    const results = await executeScript(tab.id);
+
+    console.log(results);
+  };
+
   return (
     <main className="min-h-64 w-80 bg-[#FAF9F6] p-6 text-[#252923]">
-      <h1 className="text-xl font-bold">
-        Apply<span className="text-[#286747]">Ease</span>
-      </h1>
+      <header className="flex items-center justify-between">
+        <h1 className="text-xl font-bold">
+          Apply<span className="text-[#286747]">Ease</span>
+        </h1>
 
-      <p className="mt-3 text-sm text-gray-600">
-        Your job application assistant.
-      </p>
+        <a
+          href="../profile/index.html"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-xs font-medium text-[#286747] hover:underline"
+        >
+          Manage profile
+        </a>
+      </header>
 
-      <a
-        href="../profile/index.html"
-        target="_blank"
-        className="mt-6 inline-block rounded-md bg-[#286747] px-4 py-2 text-sm font-medium text-white hover:bg-[#1F5138]"
+      <section className="mt-6">
+        <div className="flex items-center justify-between text-sm">
+          <p>Fields detected</p>
+          <span className="font-semibold">{detectedCount}</span>
+        </div>
+
+        <div className="mt-4 grid grid-cols-10 gap-2">
+          {Array.from({ length: detectedCount }, (_, index) => {
+            const isFilled = index < filledCount;
+
+            return (
+              <div
+                key={index}
+                className={`flex size-5 items-center justify-center rounded border text-xs ${isFilled
+                  ? "border-[#286747] bg-[#286747] text-white"
+                  : "border-gray-300 bg-white"
+                  }`}
+              >
+                {isFilled && "✓"}
+              </div>
+            );
+          })}
+        </div>
+
+        <p className="mt-4 text-sm text-gray-600">
+          {filledCount} / {detectedCount} fields filled
+        </p>
+      </section>
+
+      <button
+        onClick={handleAutofill}
+        className="mt-6 w-full rounded-md bg-[#286747] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1F5138]"
       >
-        Manage profile
-      </a>
-
-
-      <button className="mt-6 inline-block rounded-md bg-[#286747] px-4 py-2 text-sm font-medium text-white hover:bg-[#1F5138]"
-        onClick={handleAutofill}>
         Autofill
       </button>
     </main>
