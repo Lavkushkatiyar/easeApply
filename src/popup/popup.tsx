@@ -46,7 +46,7 @@ export default function Popup() {
   };
 
   return (
-    <main className="min-h-64 w-80 bg-[#FAF9F6] p-6 text-[#252923]">
+    <main className="flex min-h-screen w-full flex-col bg-[#FAF9F6] p-6 text-[#252923]">
       <header className="flex items-center justify-between">
         <h1 className="text-xl font-bold">
           Apply<span className="text-[#286747]">Ease</span>

@@ -3,8 +3,14 @@
   "name": "ApplyEase",
   "version": "0.1.0",
   "description": "Simplify job application form filling.",
-  "permissions": ["storage", "activeTab", "scripting"],
+  "permissions": ["storage", "activeTab", "scripting", "sidePanel"],
   "action": {
-    "default_popup": "popup/index.html"
+    "default_title": "Open ApplyEase"
+  },
+  "side_panel": {
+    "default_path": "popup/index.html"
+  },
+  "background": {
+    "service_worker": "service-worker.js"
   }
 }
