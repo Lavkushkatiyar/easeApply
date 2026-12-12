@@ -1,25 +1,64 @@
 import { detectFormFields } from "./field-detector";
+import { mapFields } from "./field-mapper";
+import { autofillFields } from "./autofill";
+import { getProfile } from "../storage/profile-storage"
+
 
 interface ExtensionMessage {
-  type: string;
+  type: "DETECT_FIELDS" | "AUTOFILL_FIELDS";
 }
 
-const handleMessage = (
+interface ExtensionResponse {
+  detectedCount?: number;
+  filledCount?: number;
+  error?: string;
+}
+
+const handleMessage = async(
   message: ExtensionMessage,
   _sender: chrome.runtime.MessageSender,
-  sendResponse: (response: { detectedCount: number }) => void,
-): void => {
-  if (message.type !== "DETECT_FIELDS") {
-    return;
+  sendResponse: (response: ExtensionResponse) => void,
+): Promise<boolean> => {
+  if (message.type === "DETECT_FIELDS") {
+    const fields = detectFormFields();
+
+    sendResponse({
+      detectedCount: fields.length,
+    });
+
+    return false;
+  }
+
+if (message.type === "AUTOFILL_FIELDS") {
+  try {
+    const result = await handleAutofill();
+    sendResponse(result);
+  } catch (error) {
+    sendResponse({ error: "Autofill failed" });
+  }
+}
+
+  return false;
+};
+
+
+const handleAutofill = async (): Promise<ExtensionResponse> => {
+  const profile = await getProfile();
+
+  if (!profile) {
+    return { error: "No saved profile found" };
   }
 
   const fields = detectFormFields();
-  console.log("[ApplyEase] Detected fields:", fields);
+  const mappedFields = mapFields(fields, profile);
+  const filledCount = autofillFields(mappedFields);
 
-  sendResponse({
+  return {
     detectedCount: fields.length,
-  });
+    filledCount,
+  };
 };
+
 
 declare global {
   interface Window {

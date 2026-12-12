@@ -62,17 +62,29 @@ useEffect(() => {
   void loadFields();
 }, []);
 
-  const handleAutofill = async (): Promise<void> => {
-    const tab = await getActiveTab();
+const handleAutofill = async (): Promise<void> => {
+  const tab = await getActiveTab();
 
-    if (tab?.id === undefined) {
+  if (tab?.id === undefined) {
+    return;
+  }
+
+  try {
+    const response = await chrome.tabs.sendMessage(tab.id, {
+      type: "AUTOFILL_FIELDS",
+    });
+
+    if (response.error) {
+      console.error("[ApplyEase]", response.error);
       return;
     }
 
-    const results = await executeScript(tab.id);
-
-    console.log(results);
-  };
+    setDetectedCount(response.detectedCount);
+    setFilledCount(response.filledCount);
+  } catch (error) {
+    console.error("[ApplyEase] Autofill failed:", error);
+  }
+};
 
   return (
     <main className="flex min-h-screen w-full flex-col bg-[#FAF9F6] p-6 text-[#252923]">
