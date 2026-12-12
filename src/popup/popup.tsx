@@ -1,6 +1,5 @@
-import { useState } from "react";
 
-
+import { useEffect, useState } from "react";
 
 const getActiveTab = async () => {
   const [tab] = await chrome.tabs.query({
@@ -29,9 +28,39 @@ const handleAutofill = async (): Promise<void> => {
   console.log(results);
 };
 
+
+const scanFields = async (): Promise<number> => {
+  const tab = await getActiveTab();
+
+  if (tab?.id === undefined) {
+    return 0;
+  }
+
+  await executeScript(tab.id);
+
+  const response = await chrome.tabs.sendMessage(tab.id, {
+    type: "DETECT_FIELDS",
+  });
+
+  return response.detectedCount;
+};
+
 export default function Popup() {
-  const [detectedCount, setDetectedCount] = useState(25);
-  const [filledCount, setFilledCount] = useState(13);
+const [detectedCount, setDetectedCount] = useState(0);
+const [filledCount, setFilledCount] = useState(0);
+
+useEffect(() => {
+  const loadFields = async (): Promise<void> => {
+    try {
+      const count = await scanFields();
+      setDetectedCount(count);
+    } catch (error) {
+      console.error("[ApplyEase] Field detection failed:", error);
+    }
+  };
+
+  void loadFields();
+}, []);
 
   const handleAutofill = async (): Promise<void> => {
     const tab = await getActiveTab();

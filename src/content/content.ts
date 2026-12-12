@@ -1,37 +1,33 @@
 import { detectFormFields } from "./field-detector";
-import { mapFields } from "./field-mapper";
-import { getProfile } from "../storage/profile-storage";
-import { autofillFields } from "./autofill";
 
-async function main(): Promise<void> {
-  const profile = await getProfile();
+interface ExtensionMessage {
+  type: string;
+}
 
-  if (!profile) {
-    console.warn("[ApplyEase] No saved profile found");
+const handleMessage = (
+  message: ExtensionMessage,
+  _sender: chrome.runtime.MessageSender,
+  sendResponse: (response: { detectedCount: number }) => void,
+): void => {
+  if (message.type !== "DETECT_FIELDS") {
     return;
   }
 
   const fields = detectFormFields();
-  const mappedFields = mapFields(fields, profile);
-  const filledCount = autofillFields(mappedFields);
+  console.log("[ApplyEase] Detected fields:", fields);
 
-console.log("[ApplyEase] Detected:", fields.length);
-console.table(fields.map((field) => ({
-    tagName: field.tagName,
-    type: field.type,
-    id: field.id,
-    name: field.name,
-    label: field.label,
-    placeholder: field.placeholder,
-    required: field.required
-})));
+  sendResponse({
+    detectedCount: fields.length,
+  });
+};
 
-  console.log("[ApplyEase] Mapped:", mappedFields.length);
-  console.table(mappedFields);
-  console.log("[ApplyEase] Filled:", filledCount);
-  
+declare global {
+  interface Window {
+    applyEaseInitialized?: boolean;
+  }
 }
 
-void main();
-
-
+if (!window.applyEaseInitialized) {
+  chrome.runtime.onMessage.addListener(handleMessage);
+  window.applyEaseInitialized = true;
+}
