@@ -1,76 +1,35 @@
+import { useId } from "react";
 import { Input } from "../../components/Input";
+import type { EducationEntry } from "../profile.types";
+
+const fields = [
+  { key: "institution", label: "Institution" },
+  { key: "degree", label: "Degree" },
+  { key: "fieldOfStudy", label: "Field of study" },
+  { key: "startDate", label: "Start date", type: "date" },
+  { key: "endDate", label: "End date", type: "date" },
+] as const;
 
 interface EducationInformationProps {
-  education: {
-    institution: string;
-    degree: string;
-    startDate: string;
-    endDate: string;
-    fieldOfStudy: string;
-  };
-  onFieldChange: (
-    field: "institution" | "degree" | "startDate" | "endDate" | "fieldOfStudy",
-    value: string,
-  ) => void;
+  education: EducationEntry;
+  onChange: (education: EducationEntry) => void;
 }
 
-export const EducationInformation = ({
-  education,
-  onFieldChange,
-}: EducationInformationProps) => {
+export function EducationInformation({ education, onChange }: EducationInformationProps) {
+  const id = useId();
+
   return (
-    <section className="space-y-4">
-      <div>
-        <h2 className="text-lg font-semibold text-[#252923]">Education</h2>
-        <p className="mt-1 text-sm text-[#777C74]">
-          Add your most recent educational qualification.
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="sm:col-span-2">
-          <Input
-            id="institution"
-            label="Institution"
-            value={education.institution}
-            placeholder="University or college name"
-            onChange={(event) =>
-              onFieldChange("institution", event.target.value)
-            }
-          />
-        </div>
-
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      {fields.map(({ key, label, ...input }) => (
         <Input
-          id="degree"
-          label="Degree"
-          value={education.degree}
-          placeholder="e.g. BCA, B.Tech, Diploma"
-          onChange={(event) => onFieldChange("degree", event.target.value)}
+          key={key}
+          id={`${id}-${key}`}
+          label={label}
+          {...input}
+          value={education[key]}
+          onChange={event => onChange({ ...education, [key]: event.target.value })}
         />
-
-        <Input
-          id="startDate"
-          label="Start date"
-          type="date"
-          value={education.startDate}
-          onChange={(event) => onFieldChange("startDate", event.target.value)}
-        />
-
-        <Input
-          id="endDate"
-          label="End date"
-          type="date"
-          value={education.endDate}
-          onChange={(event) => onFieldChange("endDate", event.target.value)}
-        />
-      </div>
-      <Input
-        id="fieldOfStudy"
-        label="field of study"
-        value={education.fieldOfStudy}
-        placeholder="e.g. BCA, B.Tech, Diploma"
-        onChange={(event) => onFieldChange("fieldOfStudy", event.target.value)}
-      />
-    </section>
+      ))}
+    </div>
   );
-};
+}

@@ -1,9 +1,19 @@
-import type { UserProfile } from "../profile/profile.types";
+import {
+  createEmptyProfile,
+  createExperienceEntry,
+  type EducationEntry,
+  type ExperienceEntry,
+  type UserProfile,
+} from "../profile/profile.types";
 
 const PROFILE_STORAGE_KEY = "userProfile";
 
-interface StoredProfile extends Omit<UserProfile, "skills"> {
+type StoredExperience = Omit<ExperienceEntry, "current"> & { current?: boolean };
+
+interface StoredProfile extends Partial<Omit<UserProfile, "skills" | "education" | "experience">> {
   skills?: string[];
+  education?: EducationEntry | EducationEntry[];
+  experience?: StoredExperience | StoredExperience[];
 }
 export async function saveProfile(profile: UserProfile): Promise<void> {
   const profileToSave = {
@@ -26,8 +36,15 @@ export async function getProfile(): Promise<UserProfile | null> {
     return null;
   }
 
+  const { education, experience } = storedProfile;
+  const educationEntries = Array.isArray(education) ? education : education ? [education] : [];
+  const experienceEntries = Array.isArray(experience) ? experience : experience ? [experience] : [];
+
   return {
+    ...createEmptyProfile(),
     ...storedProfile,
+    education: educationEntries,
+    experience: experienceEntries.map(entry => ({ ...createExperienceEntry(), ...entry })),
     skills: new Set(storedProfile.skills),
   };
 }

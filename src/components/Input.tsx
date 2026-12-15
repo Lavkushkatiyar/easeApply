@@ -1,10 +1,11 @@
-import type { ChangeEventHandler, HTMLInputTypeAttribute } from "react";
+import type { ChangeEventHandler, HTMLInputTypeAttribute, KeyboardEventHandler } from "react";
 
 interface InputProps {
   id: string;
   label: string;
   value: string;
   onChange: ChangeEventHandler<HTMLInputElement>;
+  onKeyDown?: KeyboardEventHandler<HTMLInputElement>;
   type?: HTMLInputTypeAttribute;
   placeholder?: string;
   error?: string;
@@ -16,6 +17,7 @@ export const Input = ({
   label,
   value,
   onChange,
+  onKeyDown,
   type = "text",
   placeholder = "",
   error,
@@ -36,6 +38,7 @@ export const Input = ({
         type={type}
         value={value}
         onChange={onChange}
+        onKeyDown={onKeyDown}
         placeholder={placeholder}
         required={required}
         aria-invalid={Boolean(error)}

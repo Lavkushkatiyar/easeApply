@@ -1,24 +1,27 @@
 import { detectFormFields } from "./field-detector";
-import { mapFields } from "./field-mapper";
+import type { Predictions } from "./recognition";
+import { mapFields, unresolvedQuestions } from "./field-mapper";
 import { autofillFields } from "./autofill";
-import { getProfile } from "../storage/profile-storage"
+import { getProfile } from "../storage/profile-storage";
 
 
 interface ExtensionMessage {
-  type: "DETECT_FIELDS" | "AUTOFILL_FIELDS";
+  type: "DETECT_FIELDS" | "GET_QUESTIONS" | "AUTOFILL_FIELDS";
+  predictions?: Predictions;
 }
 
 interface ExtensionResponse {
   detectedCount?: number;
   filledCount?: number;
+  questions?: string[];
   error?: string;
 }
 
-const handleMessage = async(
+const handleMessage = (
   message: ExtensionMessage,
   _sender: chrome.runtime.MessageSender,
   sendResponse: (response: ExtensionResponse) => void,
-): Promise<boolean> => {
+): boolean => {
   if (message.type === "DETECT_FIELDS") {
     const fields = detectFormFields();
 
@@ -29,20 +32,19 @@ const handleMessage = async(
     return false;
   }
 
-if (message.type === "AUTOFILL_FIELDS") {
-  try {
-    const result = await handleAutofill();
-    sendResponse(result);
-  } catch (error) {
-    sendResponse({ error: "Autofill failed" });
+  if (message.type === "GET_QUESTIONS") {
+    sendResponse({ questions: unresolvedQuestions(detectFormFields()) });
+    return false;
   }
-}
 
-  return false;
+  if (message.type !== "AUTOFILL_FIELDS") return false;
+  void handleAutofill(message.predictions)
+    .then(sendResponse)
+    .catch(() => sendResponse({ error: "Autofill failed" }));
+  return true;
 };
 
-
-const handleAutofill = async (): Promise<ExtensionResponse> => {
+const handleAutofill = async (predictions?: Predictions): Promise<ExtensionResponse> => {
   const profile = await getProfile();
 
   if (!profile) {
@@ -50,7 +52,7 @@ const handleAutofill = async (): Promise<ExtensionResponse> => {
   }
 
   const fields = detectFormFields();
-  const mappedFields = mapFields(fields, profile);
+  const mappedFields = mapFields(fields, profile, predictions);
   const filledCount = autofillFields(mappedFields);
 
   return {
