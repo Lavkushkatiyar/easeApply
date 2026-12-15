@@ -143,6 +143,57 @@
 
 
   <section>
+    <h2>Skills</h2>
+
+    <label for="singleSkill">Skill</label>
+    <select id="singleSkill" name="singleSkill">
+      <option value="">Choose a skill</option>
+      <option value="python">Python</option>
+      <option value="docker">Docker</option>
+    </select>
+
+    <label for="nativeSkills">Skills</label>
+    <select id="nativeSkills" name="nativeSkills" multiple size="5">
+      <option value="python">Python</option>
+      <option value="js">JS</option>
+      <option value="ts">TypeScript</option>
+      <option value="react">React</option>
+      <option value="docker" disabled>Docker</option>
+      <option value="sql">SQL</option>
+    </select>
+
+    <label for="multipleSkills">Technical skills</label>
+    <div class="searchable-combobox">
+      <input id="multipleSkills" type="text" role="combobox" autocomplete="off"
+        aria-autocomplete="list" aria-expanded="false" aria-controls="multipleSkillOptions">
+      <ul id="multipleSkillOptions" class="combobox-options" role="listbox"
+        aria-multiselectable="true" aria-label="Technical skills" hidden>
+        <li id="multiplePython" role="option" aria-selected="false">Python</li>
+        <li id="multipleJS" role="option" aria-selected="false">JS</li>
+        <li id="multipleTS" role="option" aria-selected="false">TypeScript</li>
+        <li id="multipleReact" role="option" aria-selected="false">React</li>
+        <li id="multipleDocker" role="option" aria-disabled="true" aria-selected="false">Docker</li>
+      </ul>
+    </div>
+
+    <label for="skill">Add a skill</label>
+    <div class="skills-entry">
+      <div class="searchable-combobox">
+        <input id="skill" type="text" role="combobox" autocomplete="off"
+          aria-autocomplete="list" aria-expanded="false" aria-controls="skillOptions">
+        <ul id="skillOptions" class="combobox-options" role="listbox" aria-label="Skills" hidden>
+          <li id="skillPython" role="option">Python</li>
+          <li id="skillJS" role="option">JS</li>
+          <li id="skillTS" role="option">TypeScript</li>
+          <li id="skillReact" role="option">React</li>
+        </ul>
+      </div>
+      <button id="addSkill" type="button" aria-controls="selectedSkills">Add skill</button>
+    </div>
+    <ul id="selectedSkills" class="skills-list" aria-label="Added skills"></ul>
+  </section>
+
+  <section>
     <h2>Social Links</h2>
     <p>Add links to your professional profiles.</p>
 
@@ -242,6 +293,10 @@
     const input = combobox.querySelector('[role="combobox"]');
     const listbox = combobox.querySelector('[role="listbox"]');
     const options = Array.from(listbox.querySelectorAll('[role="option"]'));
+    const isMulti = listbox.getAttribute("aria-multiselectable") === "true";
+    const clearActiveSelection = () => {
+      if (!isMulti) options.forEach(option => option.setAttribute("aria-selected", "false"));
+    };
     let activeOptionIndex = -1;
 
     const closeOptions = () => {
@@ -249,7 +304,7 @@
       input.removeAttribute("aria-activedescendant");
       listbox.hidden = true;
       activeOptionIndex = -1;
-      options.forEach((option) => option.setAttribute("aria-selected", "false"));
+      clearActiveSelection();
     };
 
     const filterOptions = () => {
@@ -266,10 +321,17 @@
       input.setAttribute("aria-expanded", String(visibleCount > 0));
       input.removeAttribute("aria-activedescendant");
       activeOptionIndex = -1;
-      options.forEach((option) => option.setAttribute("aria-selected", "false"));
+      clearActiveSelection();
     };
 
     const selectOption = (option) => {
+      if (option.getAttribute("aria-disabled") === "true") return;
+      if (isMulti) {
+        option.setAttribute("aria-selected", String(option.getAttribute("aria-selected") !== "true"));
+        input.value = "";
+        filterOptions();
+        return;
+      }
       input.value = option.textContent.trim();
       closeOptions();
     };
@@ -286,9 +348,9 @@
         activeOptionIndex = activeOptionIndex === -1
           ? (direction === 1 ? 0 : visibleOptions.length - 1)
           : (activeOptionIndex + direction + visibleOptions.length) % visibleOptions.length;
-        options.forEach((option) => option.setAttribute("aria-selected", "false"));
+        clearActiveSelection();
         const activeOption = visibleOptions[activeOptionIndex];
-        activeOption.setAttribute("aria-selected", "true");
+        if (!isMulti) activeOption.setAttribute("aria-selected", "true");
         input.setAttribute("aria-activedescendant", activeOption.id);
       } else if (event.key === "Enter" && activeOptionIndex >= 0) {
         event.preventDefault();
@@ -307,6 +369,13 @@
         closeOptions();
       }
     });
+  });
+
+  document.forms[0].addEventListener("reset", () => {
+    document.querySelectorAll('#multipleSkillOptions [role="option"]').forEach(option => {
+      option.setAttribute("aria-selected", "false");
+    });
+    document.querySelector("#selectedSkills").replaceChildren();
   });
 
   const skillInput = document.querySelector("#skill");
