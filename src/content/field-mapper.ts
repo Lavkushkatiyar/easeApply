@@ -1,62 +1,84 @@
 import type { UserProfile } from "../profile/profile.types";
-import { DetectedField } from "./field-detector";
+import type { DetectedField } from "./field-detector";
+import { cleanQuery, matchAlias, normalizeText, type FieldKey } from "./field-aliases";
+
 export interface MappedField {
   element: DetectedField["element"];
   value: string;
 }
 
-export const createFieldMapping = (
-  profile: UserProfile,
-): Record<string, string> => {
+export const createFieldMapping = (profile: UserProfile): Partial<Record<FieldKey, string>> => {
+  const { firstName, lastName, education, experience, links } = profile;
   return {
-    "First name*": profile.firstName,
-    "Last name*": profile.lastName,
-    "Email address*": profile.email,
-    "Phone number": profile.phone,
-    Institution: profile.education.institution,
-    Degree: profile.education.degree,
-    "Start date": profile.education.startDate,
-    "End date": profile.education.endDate,
-    "field of study": profile.education.fieldOfStudy,
-    Company: profile.experience.company,
-    "Job title": profile.experience.jobTitle,
-    "start date": profile.experience.startDate,
-    "end date": profile.experience.endDate,
-    Responsibilities: profile.experience.responsibilities.join("\n"),
-    "Add a skill": [...profile.skills].join(", "),
-    LinkedIn: profile.links.linkedin,
-    GitHub: profile.links.github,
-    Portfolio: profile.links.portfolio,
+    firstName,
+    lastName,
+    fullName: firstName.trim() && lastName.trim() ? `${firstName.trim()} ${lastName.trim()}` : "",
+    email: profile.email,
+    phone: profile.phone,
+    university: education.institution,
+    degree: education.degree,
+    fieldOfStudy: education.fieldOfStudy,
+    educationStart: education.startDate,
+    educationEnd: education.endDate,
+    company: experience.company,
+    jobTitle: experience.jobTitle,
+    employmentStart: experience.startDate,
+    employmentEnd: experience.endDate,
+    responsibilities: experience.responsibilities.join("\n"),
+    skills: [...profile.skills].join(", "),
+    linkedin: links.linkedin,
+    github: links.github,
+    portfolio: links.portfolio,
+    // No explicit current-employment flag or total experience in UserProfile yet.
   };
 };
 
-export const mapFields = (
-  fields: DetectedField[],
-  profile: UserProfile,
-): MappedField[] => {
-  const fieldMapping = createFieldMapping(profile);
-  const mappedFields: MappedField[] = [];
-
-  fields.forEach((field) => {
-    const value = fieldMapping[field.label];
-
-    if (typeof value !== "string" || !value.trim()) {
-      return;
-    }
-
-    mappedFields.push({
-      element: field.element,
-      value,
-    });
-  });
-
-  return mappedFields;
+const sectionName = (element: DetectedField["element"]): string => {
+  const group = element.closest("fieldset, section, [role=group]");
+  const container = group ?? element.closest("form") ?? element.parentElement;
+  if (!container) return "";
+  const title = container.getAttribute("aria-label");
+  if (title) return normalizeText(title);
+  const headings = container.querySelectorAll(":scope > :is(legend,h1,h2,h3,h4,h5,h6)");
+  const preceding = Array.from(headings).filter(heading =>
+    heading.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  return normalizeText(preceding.at(-1)?.textContent ?? "");
 };
 
-// function normalizeText(text: string): string {
-//     return text
-//         .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-//         .toLowerCase()
-//         .replace(/[^a-z0-9]+/g, " ")
-//         .trim();
-// }
+const resolveKey = (field: DetectedField): FieldKey | undefined => {
+  const { element, label, name, id, placeholder } = field;
+  const section = sectionName(element);
+  if (/\b(references?|referees?|emergency|dependents?|referrals?|recruiter|manager)\b/.test(section)) {
+    return undefined;
+  }
+
+  // A specific visible question must never fall back to a generic technical name.
+  const text = [label, element.getAttribute("aria-label"), placeholder, name, id]
+    .find(value => value?.trim());
+  if (!text) return undefined;
+
+  const key = matchAlias(text);
+  if (key) return key;
+
+  const date = cleanQuery(text);
+  if (date !== "start date" && date !== "end date") return undefined;
+  if (/^(education|education history|educational qualifications?)$/.test(section)) {
+    return date === "start date" ? "educationStart" : "educationEnd";
+  }
+  if (/^(work experience|professional experience|employment history|experience)$/.test(section)) {
+    return date === "start date" ? "employmentStart" : "employmentEnd";
+  }
+  return undefined;
+};
+
+export const mapFields = (fields: DetectedField[], profile: UserProfile): MappedField[] => {
+  const values = createFieldMapping(profile);
+  const mapped: MappedField[] = [];
+  for (const field of fields) {
+    const key = resolveKey(field);
+    const value = key && values[key];
+    if (value?.trim()) mapped.push({ element: field.element, value });
+  }
+  return mapped;
+};
