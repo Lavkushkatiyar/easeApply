@@ -10,28 +10,39 @@ export interface MappedField {
 }
 
 export const createFieldMapping = (profile: UserProfile): Partial<Record<FieldKey, string>> => {
-  const { firstName, lastName, education, experience, links } = profile;
+  const { firstName, lastName, links } = profile;
+  const [education] = profile.education;
+  const [experience] = profile.experience;
+  const current = profile.experience.find(entry => entry.current);
   return {
     firstName,
     lastName,
     fullName: firstName.trim() && lastName.trim() ? `${firstName.trim()} ${lastName.trim()}` : "",
     email: profile.email,
     phone: profile.phone,
-    university: education.institution,
-    degree: education.degree,
-    fieldOfStudy: education.fieldOfStudy,
-    educationStart: education.startDate,
-    educationEnd: education.endDate,
-    company: experience.company,
-    jobTitle: experience.jobTitle,
-    employmentStart: experience.startDate,
-    employmentEnd: experience.endDate,
-    responsibilities: experience.responsibilities.join("\n"),
+    university: education?.institution,
+    degree: education?.degree,
+    fieldOfStudy: education?.fieldOfStudy,
+    educationStart: education?.startDate,
+    educationEnd: education?.endDate,
+    company: experience?.company,
+    jobTitle: experience?.jobTitle,
+    employmentStart: experience?.startDate,
+    employmentEnd: experience?.current ? undefined : experience?.endDate,
+    responsibilities: experience?.responsibilities.join("\n"),
     skills: [...profile.skills].join(", "),
     linkedin: links.linkedin,
     github: links.github,
     portfolio: links.portfolio,
-    // No explicit current-employment flag or total experience in UserProfile yet.
+    city: profile.city,
+    region: profile.region,
+    country: profile.country,
+    postalCode: profile.postalCode,
+    availableStartDate: profile.availableStartDate,
+    noticePeriod: profile.noticePeriod,
+    yearsOfExperience: profile.yearsOfExperience,
+    currentCompany: current?.company,
+    currentJobTitle: current?.jobTitle,
   };
 };
 
@@ -94,6 +105,7 @@ export const mapFields = (fields: DetectedField[], profile: UserProfile, predict
   const mapped: MappedField[] = [];
   for (const field of fields) {
     const key = resolveKey(field, predictions);
+    if (field.type === "number" && key !== "yearsOfExperience") continue;
     const value = key && values[key];
     if (value?.trim()) mapped.push({ element: field.element, value });
   }

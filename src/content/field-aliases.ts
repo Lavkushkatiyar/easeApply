@@ -135,6 +135,12 @@ export const fieldDefinitions = {
     "Enter your mobile number",
     "What is your phone number?",
   ],
+  city: ["city", "city of residence", "current city"],
+  region: ["state", "province", "state or province", "state province region"],
+  country: ["country", "country of residence", "country region"],
+  postalCode: ["postal code", "postcode", "zip", "zip code", "pin code"],
+  availableStartDate: ["available start date", "earliest available start date", "date available to start", "when can you start"],
+  noticePeriod: ["notice period", "current notice period", "what is your notice period"],
   university: [
     "School",
     "Institution",

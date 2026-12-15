@@ -89,6 +89,12 @@ const fillInput = (
     return fillDate(element, value);
   }
 
+  if (element.type === "number") {
+    const candidate = element.cloneNode(false) as HTMLInputElement;
+    candidate.value = value;
+    return candidate.value !== "" && candidate.validity.valid && setFieldValue(element, value);
+  }
+
   return (
     isSupportedInput(element) &&
     setFieldValue(element, value)

@@ -1,3 +1,6 @@
+import { createEducationEntry, createExperienceEntry } from "./profile.types";
+import { ProfileEntries } from "./components/ProfileEntries";
+import { ApplicationInformation } from "./components/ApplicationInformation";
 import { useProfile } from "../hooks/useProfile";
 import { PersonalInformation } from "./components/PersonalInformation";
 import { EducationInformation } from "./components/EducationInformation";
@@ -14,10 +17,7 @@ export const Profile = () => {
     successMessage,
     saveProfile,
     updateProfileField,
-    updateEducationField,
-    updateExperienceField,
     updateLinksField,
-    updateSkillsField,
   } = useProfile();
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -53,21 +53,26 @@ export const Profile = () => {
             profile={profile}
             onFieldChange={(field, value) => updateProfileField(field, value)}
           />
-          <EducationInformation
-            education={profile.education}
-            onFieldChange={(field, value) => updateEducationField(field, value)}
+          <ApplicationInformation profile={profile} onFieldChange={updateProfileField} />
+          <ProfileEntries
+            title="Education"
+            entryLabel="Qualification"
+            entries={profile.education}
+            createEntry={createEducationEntry}
+            onChange={entries => updateProfileField("education", entries)}
+            renderEntry={(entry, onChange) => <EducationInformation education={entry} onChange={onChange} />}
           />
-          <ProfessionalExperience
-            experience={profile.experience}
-            onFieldChange={(field, value) =>
-              updateExperienceField(field, value)
-            }
+          <ProfileEntries
+            title="Professional experience"
+            entryLabel="Role"
+            entries={profile.experience}
+            createEntry={createExperienceEntry}
+            onChange={entries => updateProfileField("experience", entries)}
+            renderEntry={(entry, onChange) => <ProfessionalExperience experience={entry} onChange={onChange} />}
           />
           <SkillsInformation
             skills={profile.skills}
-            onSkillsChange={(skills) => {
-              updateSkillsField([...skills]);
-            }}
+            onSkillsChange={skills => updateProfileField("skills", skills)}
           />
           <SocialLinks
             links={profile.links}
