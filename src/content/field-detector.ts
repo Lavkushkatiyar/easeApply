@@ -58,7 +58,6 @@ export const detectFormFields = (): DetectedField[] => {
       element instanceof HTMLTextAreaElement ||
       element instanceof HTMLSelectElement
     ) {
-      console.log(element);
       fields.push(generateFieldId(element));
     }
   });

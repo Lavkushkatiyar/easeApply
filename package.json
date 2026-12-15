@@ -6,7 +6,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && vite build --config vite.content.config.ts",
+    "build": "vite build && vite build --config vite.content.config.ts && node scripts/prepare-model.mjs",
+    "test": "node --test tests/recognition.test.mjs",
+    "test:model": "node scripts/prepare-model.mjs --cache-only && node --test tests/model.test.mjs",
     "typecheck": "tsc --noEmit"
   },
   "keywords": [],
@@ -24,6 +26,7 @@
     "vite": "^8.3.8"
   },
   "dependencies": {
+    "@huggingface/transformers": "3.8.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   }

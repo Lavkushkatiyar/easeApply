@@ -2,6 +2,8 @@ import type { UserProfile } from "../profile/profile.types";
 import type { DetectedField } from "./field-detector";
 import { cleanQuery, matchAlias, normalizeText, type FieldKey } from "./field-aliases";
 
+import { eligibleQuestion, type Predictions } from "./recognition";
+
 export interface MappedField {
   element: DetectedField["element"];
   value: string;
@@ -46,20 +48,35 @@ const sectionName = (element: DetectedField["element"]): string => {
   return normalizeText(preceding.at(-1)?.textContent ?? "");
 };
 
-const resolveKey = (field: DetectedField): FieldKey | undefined => {
+const labelFor = (field: DetectedField): string => {
   const { element, label, name, id, placeholder } = field;
   const section = sectionName(element);
   if (/\b(references?|referees?|emergency|dependents?|referrals?|recruiter|manager)\b/.test(section)) {
-    return undefined;
+    return "";
   }
 
   // A specific visible question must never fall back to a generic technical name.
   const text = [label, element.getAttribute("aria-label"), placeholder, name, id]
     .find(value => value?.trim());
+  return text?.trim() ?? "";
+};
+
+export const unresolvedQuestions = (fields: DetectedField[]): string[] =>
+  fields.filter(({ element, type }) =>
+    !element.value.trim() && !element.matches(":disabled, [readonly]") &&
+    ["text", "textarea", "email", "tel", "url", "select"].includes(type) &&
+    element.getClientRects().length > 0,
+  ).map(labelFor).filter(text => !matchAlias(text) && eligibleQuestion(text));
+
+const resolveKey = (field: DetectedField, predictions: Predictions): FieldKey | undefined => {
+  const text = labelFor(field);
   if (!text) return undefined;
+  const section = sectionName(field.element);
 
   const key = matchAlias(text);
   if (key) return key;
+
+  if (eligibleQuestion(text) && Object.hasOwn(predictions, text)) return predictions[text];
 
   const date = cleanQuery(text);
   if (date !== "start date" && date !== "end date") return undefined;
@@ -72,11 +89,11 @@ const resolveKey = (field: DetectedField): FieldKey | undefined => {
   return undefined;
 };
 
-export const mapFields = (fields: DetectedField[], profile: UserProfile): MappedField[] => {
+export const mapFields = (fields: DetectedField[], profile: UserProfile, predictions: Predictions = {}): MappedField[] => {
   const values = createFieldMapping(profile);
   const mapped: MappedField[] = [];
   for (const field of fields) {
-    const key = resolveKey(field);
+    const key = resolveKey(field, predictions);
     const value = key && values[key];
     if (value?.trim()) mapped.push({ element: field.element, value });
   }

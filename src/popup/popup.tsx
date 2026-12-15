@@ -1,4 +1,6 @@
 
+import { recognize, type Predictions } from "../content/recognition";
+import { predictQuestions } from "./embeddings";
 import { useEffect, useState } from "react";
 
 const getActiveTab = async () => {
@@ -15,19 +17,6 @@ const executeScript = async (tabId: number) =>
     target: { tabId },
     files: ["content/content.js"],
   });
-
-const handleAutofill = async (): Promise<void> => {
-  const tab = await getActiveTab();
-
-  if (tab?.id === undefined) {
-    return;
-  }
-
-  const results = await executeScript(tab.id);
-
-  console.log(results);
-};
-
 
 const scanFields = async (): Promise<number> => {
   const tab = await getActiveTab();
@@ -46,45 +35,61 @@ const scanFields = async (): Promise<number> => {
 };
 
 export default function Popup() {
-const [detectedCount, setDetectedCount] = useState(0);
-const [filledCount, setFilledCount] = useState(0);
+  const [detectedCount, setDetectedCount] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [filledCount, setFilledCount] = useState(0);
 
-useEffect(() => {
-  const loadFields = async (): Promise<void> => {
+  useEffect(() => {
+    const loadFields = async (): Promise<void> => {
+      try {
+        const count = await scanFields();
+        setDetectedCount(count);
+      } catch (error) {
+        console.error("[ApplyEase] Field detection failed:", error);
+      }
+    };
+
+    void loadFields();
+  }, []);
+
+  const handleAutofill = async (): Promise<void> => {
+    if (busy) return;
+    setBusy(true);
+    setNotice("");
     try {
-      const count = await scanFields();
-      setDetectedCount(count);
-    } catch (error) {
-      console.error("[ApplyEase] Field detection failed:", error);
+      const tab = await getActiveTab();
+      if (tab?.id === undefined) throw new Error("No active tab");
+      const tabId = tab.id;
+      const [injection] = await executeScript(tabId);
+      const target = { documentId: injection.documentId };
+      const { questions } = await chrome.tabs.sendMessage(tabId, { type: "GET_QUESTIONS" }, target);
+      let predictions: Predictions = {};
+      try {
+        predictions = await recognize(questions, predictQuestions);
+      } catch (error) {
+        console.warn("MiniLM unavailable", error);
+        setNotice("Model unavailable. Used exact matches only.");
+      }
+      if ((await getActiveTab())?.id !== tabId) {
+        setNotice("Tab changed. Click Autofill again.");
+        return;
+      }
+      const response = await chrome.tabs.sendMessage(
+        tabId, { type: "AUTOFILL_FIELDS", predictions }, target,
+      );
+      if (response.error) {
+        setNotice(response.error);
+        return;
+      }
+      setDetectedCount(response.detectedCount);
+      setFilledCount(response.filledCount);
+    } catch {
+      setNotice("Could not access this form. Reopen the panel on the form tab.");
+    } finally {
+      setBusy(false);
     }
   };
-
-  void loadFields();
-}, []);
-
-const handleAutofill = async (): Promise<void> => {
-  const tab = await getActiveTab();
-
-  if (tab?.id === undefined) {
-    return;
-  }
-
-  try {
-    const response = await chrome.tabs.sendMessage(tab.id, {
-      type: "AUTOFILL_FIELDS",
-    });
-
-    if (response.error) {
-      console.error("[ApplyEase]", response.error);
-      return;
-    }
-
-    setDetectedCount(response.detectedCount);
-    setFilledCount(response.filledCount);
-  } catch (error) {
-    console.error("[ApplyEase] Autofill failed:", error);
-  }
-};
 
   return (
     <main className="flex min-h-screen w-full flex-col bg-[#FAF9F6] p-6 text-[#252923]">
@@ -132,11 +137,13 @@ const handleAutofill = async (): Promise<void> => {
         </p>
       </section>
 
+      {notice && <p role="status">{notice}</p>}
       <button
+        disabled={busy}
         onClick={handleAutofill}
         className="mt-6 w-full rounded-md bg-[#286747] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1F5138]"
       >
-        Autofill
+        {busy ? "Filling…" : "Autofill"}
       </button>
     </main>
   );
