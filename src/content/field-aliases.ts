@@ -278,7 +278,7 @@ export const fieldDefinitions = {
     "What is your current role?",
   ],
   responsibilities: ["responsibilities", "role description", "job responsibilities", "job description", "duties", "roles and responsibilities"],
-  skills: ["skills", "add a skill", "key skills", "technical skills", "skill set", "skills list"],
+  skills: ["skills", "skill", "add a skill", "key skills", "technical skills", "skill set", "skills list"],
   linkedin: [
     "LinkedIn",
     "LinkedIn profile",

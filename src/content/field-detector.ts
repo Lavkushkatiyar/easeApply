@@ -1,7 +1,9 @@
-import {isCombobox} from "./combobox";
+import { isCombobox } from "./combobox";
+
+type FormElement = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | HTMLButtonElement;
 
 export interface DetectedField {
-  element: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+  element: FormElement;
   tagName: string;
   type: string;
   id: string;
@@ -17,11 +19,16 @@ export interface DetectedField {
 }
 
 const generateFieldId = (
-  element: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement,
+  element: FormElement,
 ): DetectedField => {
   const labels = Array.from(element.labels ?? [])
     .map((label) => label.textContent?.trim() ?? "")
     .filter((text) => text.length > 0)
+    .join(" ");
+
+  const labelledBy = (element.getAttribute("aria-labelledby") ?? "").trim().split(/\s+/)
+    .map(id => element.ownerDocument.getElementById(id)?.textContent?.trim())
+    .filter(Boolean)
     .join(" ");
 
   const field: DetectedField = {
@@ -32,12 +39,13 @@ const generateFieldId = (
         ? element.type
         : element instanceof HTMLSelectElement
           ? element.type
-          : "textarea",
+          : element.tagName.toLowerCase(),
     id: element.id,
     name: element.name,
     placeholder: element.getAttribute("placeholder") ?? "",
-    label: labels,
-    required: element.required,
+    label: labelledBy || labels,
+    required: element.getAttribute("aria-required") === "true" ||
+      (!(element instanceof HTMLButtonElement) && element.required),
     isCombobox: isCombobox(element),
     options:
       element instanceof HTMLSelectElement
@@ -50,20 +58,6 @@ const generateFieldId = (
   return field;
 };
 
-export const detectFormFields = (): DetectedField[] => {
-  const elements = document.querySelectorAll<
-    HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-  >("input, textarea, select");
-
-  const fields: DetectedField[] = [];
-  elements.forEach((element) => {
-    if (
-      element instanceof HTMLInputElement ||
-      element instanceof HTMLTextAreaElement ||
-      element instanceof HTMLSelectElement
-    ) {
-      fields.push(generateFieldId(element));
-    }
-  });
-  return fields;
-};
+export const detectFormFields = (): DetectedField[] =>
+  Array.from(document.querySelectorAll<FormElement>('input, textarea, select, button[role="combobox"]'))
+    .map(generateFieldId);

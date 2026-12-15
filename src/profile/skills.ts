@@ -1,5 +1,5 @@
 // Common skills across technical, business, and customer-facing roles.
-const skillCatalog = {
+const skillCatalog: Record<string, string[]> = {
   "Account Management": [],
   Accounting: [],
   "Active Listening": [],
@@ -77,6 +77,15 @@ export function canonicalSkill(value: string): string {
 
 export function skillKey(value: string): string {
   return normalizeSkill(canonicalSkill(value));
+}
+
+export function uniqueSkills(skills: Iterable<string>): string[] {
+  return [...new Map(Array.from(skills, skill => [skillKey(skill), canonicalSkill(skill)])).values()]
+    .filter(Boolean);
+}
+
+export function skillSearchTerms(skill: string): string[] {
+  return [skill, ...(Object.hasOwn(skillCatalog, skill) ? skillCatalog[skill] : [])];
 }
 
 export function suggestSkills(query: string, skills: Set<string>): string[] {

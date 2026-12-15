@@ -1,105 +1,98 @@
-export const isCombobox = (element: HTMLElement): boolean => {
-    return element.closest('[role="combobox"]') !== null;
+type ComboboxControl = HTMLInputElement | HTMLButtonElement;
+
+export const isCombobox = (element: HTMLElement): element is ComboboxControl =>
+  (element instanceof HTMLInputElement || element instanceof HTMLButtonElement) &&
+  element.closest('[role="combobox"]') !== null;
+
+export function getListbox(element: ComboboxControl): HTMLElement | undefined {
+  const combobox = element.closest('[role="combobox"]');
+  const ids = [
+    element.getAttribute("aria-controls"),
+    combobox?.getAttribute("aria-controls"),
+    combobox?.getAttribute("aria-owns"),
+  ].flatMap(value => value?.trim().split(/\s+/) ?? []);
+
+  return ids.map(id => element.ownerDocument.getElementById(id))
+    .find(listbox => listbox?.getAttribute("role") === "listbox") ?? undefined;
 }
 
-const getListbox = (element: HTMLInputElement): HTMLElement | null => {
-    const combobox = element.closest('[role="combobox"]');
-    const listboxId = combobox?.getAttribute("aria-controls");
+const normalize = (value: string): string => value.trim().toLowerCase();
 
-    return listboxId
-        ? document.getElementById(listboxId)
-        : null;
-};
+function visibleOptions(listbox: HTMLElement): HTMLElement[] {
+  return Array.from(listbox.querySelectorAll<HTMLElement>('[role="option"]')).filter(option =>
+    option.closest('[role="listbox"]') === listbox &&
+    !option.closest('[aria-hidden="true"], [hidden], [inert]') &&
+    !option.matches(':disabled, [aria-disabled="true"]') &&
+    option.getClientRects().length > 0,
+  );
+}
 
-const normalize = (value: string): string =>
-    value.trim().toLowerCase();
+export function setSearchValue(element: HTMLInputElement, value: string): void {
+  // Use the native setter so controlled inputs can observe the change.
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(element, value);
+  element.dispatchEvent(new Event("input", { bubbles: true }));
+}
 
-const findMatchingOption = (
-    listbox: HTMLElement,
-    value: string,
-): HTMLElement | undefined =>
-    Array.from(listbox.querySelectorAll<HTMLElement>('[role="option"]'))
-        .find(
-            (option) =>
-                option.getAttribute("aria-disabled") !== "true" &&
-                normalize(option.textContent ?? "") === normalize(value),
-        );
+export function openCombobox(element: ComboboxControl): void {
+  if (getListbox(element)?.getClientRects().length) return;
+  element.focus();
+  if (!getListbox(element)?.getClientRects().length) element.click();
+}
 
-const searchCombobox = (
-    element: HTMLInputElement,
-    value: string,
-): void => {
+export function waitForValue<T>(
+  element: HTMLElement,
+  read: () => T | undefined,
+  timeout: number,
+): Promise<T | undefined> {
+  const current = read();
+  if (current !== undefined) return Promise.resolve(current);
 
-    element.focus();
-    element.click();
-    element.value = value;
-
-    element.dispatchEvent(new Event("input", { bubbles: true }));
-};
-
-const waitForOption = (
-    element: HTMLInputElement,
-    value: string,
-    timeout = 3000,
-): Promise<HTMLElement | undefined> => {
-    return new Promise((resolve) => {
-        const checkOption = () => {
-            const listbox = getListbox(element);
-
-            return listbox
-                ? findMatchingOption(listbox, value)
-                : undefined;
-        };
-
-        const existingOption = checkOption();
-
-        if (existingOption) {
-            return resolve(existingOption);
-        }
-
-        const observer = new MutationObserver(() => {
-            const option = checkOption();
-
-            if (option) {
-                finish(option);
-            }
-        });
-
-        const timer = setTimeout(() => finish(undefined), timeout);
-
-        const finish = (option?: HTMLElement) => {
-            observer.disconnect();
-            clearTimeout(timer);
-            resolve(option);
-        };
-
-        observer.observe(element.ownerDocument.body, {
-            childList: true,
-            subtree: true,
-            attributes: true,
-            characterData: true,
-        });
+  return new Promise(resolve => {
+    const finish = (value?: T) => {
+      observer.disconnect();
+      clearTimeout(timer);
+      resolve(value);
+    };
+    const observer = new MutationObserver(() => {
+      const value = read();
+      if (value !== undefined) finish(value);
     });
-};
+    const timer = setTimeout(() => finish(read()), timeout);
+    observer.observe(element.ownerDocument.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      characterData: true,
+    });
+  });
+}
 
-export const fillCombobox = async (
-    element: HTMLInputElement,
-    value: string,
-): Promise<boolean> => {
-    const originalValue = element.value;
+export function findOption(element: ComboboxControl, matches: (label: string) => boolean): HTMLElement | undefined {
+  const listbox = getListbox(element);
+  return listbox && visibleOptions(listbox).find(option =>
+    matches(option.getAttribute("aria-label") || option.textContent || ""),
+  );
+}
 
-    searchCombobox(element, value);
+export function isSelected(option: HTMLElement): boolean {
+  return option.getAttribute("aria-selected") === "true" ||
+    option.getAttribute("aria-checked") === "true";
+}
 
-    const option = await waitForOption(element, value);
+export async function fillCombobox(element: ComboboxControl, value: string): Promise<boolean> {
+  const input = element instanceof HTMLInputElement ? element : undefined;
+  const originalValue = input?.value ?? "";
+  openCombobox(element);
+  if (input && !input.readOnly) setSearchValue(input, value);
 
-    if (!option) {
-        element.value = originalValue;
-        element.dispatchEvent(new Event("input", { bubbles: true }));
-
-        return false;
-    }
-
+  const option = await waitForValue(
+    element, () => findOption(element, label => normalize(label) === normalize(value)), 3000,
+  );
+  if (option) {
     option.click();
-
     return true;
-};
+  }
+
+  if (input && input.value !== originalValue) setSearchValue(input, originalValue);
+  return false;
+}

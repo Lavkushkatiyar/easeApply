@@ -1,5 +1,6 @@
 import type { MappedField } from "./field-mapper";
 import { fillCombobox, isCombobox } from "./combobox";
+import { fillSkillControl } from "./skill-controls";
 type FormElement = MappedField["element"];
 const SUPPORTED_TYPES = ["text", "email", "tel", "url"];
 
@@ -56,16 +57,6 @@ const isSupportedInput = (element: HTMLInputElement): boolean =>
 
 const isReadOnly = (element: HTMLInputElement | HTMLTextAreaElement): boolean =>
   element.readOnly;
-
-const canFill = async (element: FormElement): Promise<boolean> => {
-  if (element instanceof HTMLInputElement && isCombobox(element)) {
-    console.log("need to call this")
-    return await fillCombobox(element, element.value);
-  }
-  return isVisible(element) && isEditable(element) && !hasValue(element);
-}
-
-
 
 const dispatchFieldEvents = (element: FormElement): void => {
   element.dispatchEvent(new Event("input", { bubbles: true }));
@@ -165,33 +156,20 @@ const fillChoiceInput = (
   return false;
 };
 
-const fillSkillSelect = (element: HTMLSelectElement, options: HTMLOptionElement[]): boolean => {
-  const matches = Array.from(element.options).filter(option =>
-    !option.matches(":disabled") && options.includes(option),
-  );
-  if (!matches.length || (!element.multiple && matches.length !== 1)) return false;
-
-  for (const option of element.options) {
-    option.selected = matches.includes(option);
-  }
-  dispatchFieldEvents(element);
-  return matches.every(option => option.selected);
-};
-
 const fillField = async (field: MappedField): Promise<boolean> => {
   const { element, value } = field;
-
-  if (!canFill(element)) {
+  if (!isVisible(element) || !isEditable(element) || element.closest('[aria-disabled="true"], [inert]')) {
     return false;
   }
 
-  if (element instanceof HTMLInputElement && isCombobox(element)) {
-    return typeof value === "string" ? await fillCombobox(element, value) : false;
+  if (typeof value !== "string") {
+    return (element instanceof HTMLSelectElement || isCombobox(element)) &&
+      await fillSkillControl(element, value.skills);
   }
 
-  if (Array.isArray(value)) {
-    return element instanceof HTMLSelectElement && fillSkillSelect(element, value);
-  }
+  if (hasValue(element)) return false;
+
+  if (isCombobox(element)) return fillCombobox(element, value);
 
   if (element instanceof HTMLInputElement) {
     return fillInput(element, value);

@@ -54,13 +54,6 @@ const handleAutofill = async (predictions?: Predictions): Promise<ExtensionRespo
   const fields = detectFormFields();
   const mappedFields = mapFields(fields, profile, predictions);
   const filledCount = await autofillFields(mappedFields);
-  console.table(
-    mappedFields.map(({ element, value }) => ({
-      id: element.id,
-      value,
-      role: element.getAttribute("role"),
-    })),
-  );
 
   return {
     detectedCount: fields.length,
