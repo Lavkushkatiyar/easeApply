@@ -1,6 +1,6 @@
 import type { MappedField } from "./field-mapper";
+import { fillCombobox, isCombobox } from "./combobox";
 type FormElement = MappedField["element"];
-
 const SUPPORTED_TYPES = ["text", "email", "tel", "url"];
 
 const isVisible = (element: FormElement): boolean =>
@@ -57,8 +57,15 @@ const isSupportedInput = (element: HTMLInputElement): boolean =>
 const isReadOnly = (element: HTMLInputElement | HTMLTextAreaElement): boolean =>
   element.readOnly;
 
-const canFill = (element: FormElement): boolean =>
-  isVisible(element) && isEditable(element) && !hasValue(element);
+const canFill = async (element: FormElement): Promise<boolean> => {
+  if (element instanceof HTMLInputElement && isCombobox(element)) {
+    console.log("need to call this")
+    return await fillCombobox(element, element.value);
+  }
+  return isVisible(element) && isEditable(element) && !hasValue(element);
+}
+
+
 
 const dispatchFieldEvents = (element: FormElement): void => {
   element.dispatchEvent(new Event("input", { bubbles: true }));
@@ -171,11 +178,15 @@ const fillSkillSelect = (element: HTMLSelectElement, options: HTMLOptionElement[
   return matches.every(option => option.selected);
 };
 
-const fillField = (field: MappedField): boolean => {
+const fillField = async (field: MappedField): Promise<boolean> => {
   const { element, value } = field;
 
   if (!canFill(element)) {
     return false;
+  }
+
+  if (element instanceof HTMLInputElement && isCombobox(element)) {
+    return typeof value === "string" ? await fillCombobox(element, value) : false;
   }
 
   if (Array.isArray(value)) {
@@ -196,6 +207,16 @@ const fillField = (field: MappedField): boolean => {
 
   return false;
 };
+export const autofillFields = async (
+  fields: MappedField[],
+): Promise<number> => {
+  let filledCount = 0;
 
-export const autofillFields = (fields: MappedField[]): number =>
-  fields.filter(fillField).length;
+  for (const field of fields) {
+    if (await fillField(field)) {
+      filledCount++;
+    }
+  }
+
+  return filledCount;
+};

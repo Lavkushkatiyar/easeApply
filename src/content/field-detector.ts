@@ -1,3 +1,5 @@
+import {isCombobox} from "./combobox";
+
 export interface DetectedField {
   element: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
   tagName: string;
@@ -5,6 +7,7 @@ export interface DetectedField {
   id: string;
   name: string;
   placeholder: string;
+  isCombobox: boolean;
   label: string;
   options: {
     text: string;
@@ -35,6 +38,7 @@ const generateFieldId = (
     placeholder: element.getAttribute("placeholder") ?? "",
     label: labels,
     required: element.required,
+    isCombobox: isCombobox(element),
     options:
       element instanceof HTMLSelectElement
         ? Array.from(element.options).map((option) => ({

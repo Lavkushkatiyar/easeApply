@@ -3,7 +3,84 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
+    <title>ApplyEase Form Detection Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 2rem auto;
+            max-width: 48rem;
+            padding: 0 1rem;
+        }
+
+        section {
+            margin-bottom: 2rem;
+        }
+
+        label {
+            display: block;
+            margin-top: 1rem;
+        }
+
+        input,
+        textarea,
+        button {
+            box-sizing: border-box;
+            margin-top: 0.35rem;
+            max-width: 100%;
+            padding: 0.5rem;
+        }
+
+        .combobox-options {
+            border: 1px solid #888;
+            list-style: none;
+            margin: 0;
+            max-width: 20rem;
+            padding: 0;
+        }
+
+        .combobox-options [role="option"] {
+            cursor: pointer;
+            padding: 0.5rem;
+        }
+
+        .combobox-options [role="option"]:hover,
+        .combobox-options [role="option"][aria-selected="true"] {
+            background: #e7f2eb;
+        }
+
+        .skills-entry {
+            align-items: flex-start;
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .skills-entry .searchable-combobox {
+            flex: 1;
+            max-width: 24rem;
+        }
+
+        .skills-entry input {
+            width: 100%;
+        }
+
+        .skills-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            list-style: none;
+            padding: 0;
+        }
+
+        .skills-list li {
+            background: #e7f2eb;
+            border-radius: 999px;
+            padding: 0.4rem 0.75rem;
+        }
+
+        [hidden] {
+            display: none;
+        }
+    </style>
 </head>
 <body>
     <form>
@@ -64,14 +141,6 @@
     <textarea id="responsibilities" name="responsibilities"></textarea>
   </section>
 
-  <section>
-    <h2>Skills</h2>
-    <p>Add your technical and professional skills.</p>
-
-    <label for="skill">Add a skill</label>
-    <input id="skill" name="skill" type="text">
-    <button type="button">Add</button>
-  </section>
 
   <section>
     <h2>Social Links</h2>
@@ -87,9 +156,177 @@
     <input id="portfolio" name="portfolio" type="url">
   </section>
 
+  <section>
+    <h2>Searchable Dropdowns and Autocomplete</h2>
+    <p>Type to filter the suggestions in each custom dropdown.</p>
+
+    <label for="country">Country</label>
+    <div class="searchable-combobox">
+      <input
+        id="country"
+        name="country"
+        type="text"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded="false"
+        aria-controls="countryOptions"
+        autocomplete="off"
+      >
+      <ul id="countryOptions" class="combobox-options" role="listbox" hidden>
+        <li id="countryOptionAustralia" role="option" aria-selected="false">Australia</li>
+        <li id="countryOptionBrazil" role="option" aria-selected="false">Brazil</li>
+        <li id="countryOptionCanada" role="option" aria-selected="false">Canada</li>
+        <li id="countryOptionFrance" role="option" aria-selected="false">France</li>
+        <li id="countryOptionGermany" role="option" aria-selected="false">Germany</li>
+        <li id="countryOptionIndia" role="option" aria-selected="false">India</li>
+        <li id="countryOptionJapan" role="option" aria-selected="false">Japan</li>
+        <li id="countryOptionMexico" role="option" aria-selected="false">Mexico</li>
+        <li id="countryOptionNetherlands" role="option" aria-selected="false">Netherlands</li>
+        <li id="countryOptionSingapore" role="option" aria-selected="false">Singapore</li>
+        <li id="countryOptionSouthAfrica" role="option" aria-selected="false">South Africa</li>
+        <li id="countryOptionSouthKorea" role="option" aria-selected="false">South Korea</li>
+        <li id="countryOptionUnitedKingdom" role="option" aria-selected="false">United Kingdom</li>
+        <li id="countryOptionUnitedStates" role="option" aria-selected="false">United States</li>
+        <li id="countryOptionNewZealand" role="option" aria-selected="false">New Zealand</li>
+      </ul>
+    </div>
+
+    <label for="companyAutocomplete">Company</label>
+    <div class="searchable-combobox">
+      <input
+        id="companyAutocomplete"
+        name="companyAutocomplete"
+        type="text"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded="false"
+        aria-controls="companyOptions"
+        autocomplete="off"
+      >
+      <ul id="companyOptions" class="combobox-options" role="listbox" hidden>
+        <li id="companyOptionAcme" role="option" aria-selected="false">Acme Technologies</li>
+        <li id="companyOptionNorthstar" role="option" aria-selected="false">Northstar Labs</li>
+        <li id="companyOptionSummit" role="option" aria-selected="false">Summit Analytics</li>
+                <li id="companyOptionSummit" role="option" aria-selected="false">Thoughtworks</li>
+
+      </ul>
+    </div>
+
+    <label for="jobRole">Job role (searchable dropdown)</label>
+    <div class="searchable-combobox">
+      <input
+        id="jobRole"
+        name="jobRole"
+        type="text"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded="false"
+        aria-controls="jobRoleOptions"
+        autocomplete="off"
+      >
+      <ul id="jobRoleOptions" class="combobox-options" role="listbox" hidden>
+        <li id="jobRoleOptionEngineer" role="option" aria-selected="false">Software Engineer</li>
+        <li id="jobRoleOptionDesigner" role="option" aria-selected="false">Product Designer</li>
+        <li id="jobRoleOptionManager" role="option" aria-selected="false">Project Manager</li>
+        <li id="jobRoleOptionAnalyst" role="option" aria-selected="false">Data Analyst</li>
+      </ul>
+    </div>
+  </section>
+
   <button type="reset">Clear form</button>
   <button type="submit">Save profile</button>
 </form>
-    
+
+<script>
+  document.querySelectorAll(".searchable-combobox").forEach((combobox) => {
+    const input = combobox.querySelector('[role="combobox"]');
+    const listbox = combobox.querySelector('[role="listbox"]');
+    const options = Array.from(listbox.querySelectorAll('[role="option"]'));
+    let activeOptionIndex = -1;
+
+    const closeOptions = () => {
+      input.setAttribute("aria-expanded", "false");
+      input.removeAttribute("aria-activedescendant");
+      listbox.hidden = true;
+      activeOptionIndex = -1;
+      options.forEach((option) => option.setAttribute("aria-selected", "false"));
+    };
+
+    const filterOptions = () => {
+      const query = input.value.trim().toLowerCase();
+      let visibleCount = 0;
+
+      options.forEach((option) => {
+        const matches = option.textContent.trim().toLowerCase().includes(query);
+        option.hidden = !matches;
+        if (matches) visibleCount += 1;
+      });
+
+      listbox.hidden = visibleCount === 0;
+      input.setAttribute("aria-expanded", String(visibleCount > 0));
+      input.removeAttribute("aria-activedescendant");
+      activeOptionIndex = -1;
+      options.forEach((option) => option.setAttribute("aria-selected", "false"));
+    };
+
+    const selectOption = (option) => {
+      input.value = option.textContent.trim();
+      closeOptions();
+    };
+
+    input.addEventListener("input", filterOptions);
+    input.addEventListener("focus", filterOptions);
+    input.addEventListener("keydown", (event) => {
+      const visibleOptions = options.filter((option) => !option.hidden);
+      if (visibleOptions.length === 0) return;
+
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const direction = event.key === "ArrowDown" ? 1 : -1;
+        activeOptionIndex = activeOptionIndex === -1
+          ? (direction === 1 ? 0 : visibleOptions.length - 1)
+          : (activeOptionIndex + direction + visibleOptions.length) % visibleOptions.length;
+        options.forEach((option) => option.setAttribute("aria-selected", "false"));
+        const activeOption = visibleOptions[activeOptionIndex];
+        activeOption.setAttribute("aria-selected", "true");
+        input.setAttribute("aria-activedescendant", activeOption.id);
+      } else if (event.key === "Enter" && activeOptionIndex >= 0) {
+        event.preventDefault();
+        selectOption(visibleOptions[activeOptionIndex]);
+      } else if (event.key === "Escape") {
+        closeOptions();
+      }
+    });
+
+    options.forEach((option) => {
+      option.addEventListener("click", () => selectOption(option));
+    });
+
+    document.addEventListener("click", (event) => {
+      if (event.target instanceof Node && !combobox.contains(event.target)) {
+        closeOptions();
+      }
+    });
+  });
+
+  const skillInput = document.querySelector("#skill");
+  const selectedSkills = document.querySelector("#selectedSkills");
+  document.querySelector("#addSkill").addEventListener("click", () => {
+    const skill = skillInput.value.trim();
+    if (!skill) return;
+
+    const alreadyAdded = Array.from(selectedSkills.children).some(
+      (item) => item.textContent.toLowerCase() === skill.toLowerCase(),
+    );
+    if (alreadyAdded) return;
+
+    const item = document.createElement("li");
+    item.textContent = skill;
+    selectedSkills.append(item);
+    skillInput.value = "";
+    skillInput.dispatchEvent(new Event("input", { bubbles: true }));
+    skillInput.focus();
+  });
+</script>
 </body>
 </html>

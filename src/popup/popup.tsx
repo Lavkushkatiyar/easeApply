@@ -107,7 +107,7 @@ export default function Popup() {
           Manage profile
         </a>
       </header>
-
+    
       <section className="mt-6">
         <div className="flex items-center justify-between text-sm">
           <p>Fields detected</p>
