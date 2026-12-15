@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Input } from "../../components/Input";
+import { canonicalSkill, skillKey, suggestSkills } from "../skills";
 
 interface SkillsInformationProps {
   skills: Set<string>;
@@ -12,17 +13,15 @@ export function SkillsInformation({
 }: SkillsInformationProps) {
   const [newSkill, setNewSkill] = useState("");
 
-  function addSkill() {
-    const skill = newSkill.trim();
+  const suggestions = suggestSkills(newSkill, skills);
 
-    if (!skill || skills.has(skill)) {
-      return;
+  function addSkill(value: string) {
+    const skill = canonicalSkill(value);
+    if (!skill) return;
+
+    if (![...skills].some(existing => skillKey(existing) === skillKey(skill))) {
+      onSkillsChange(new Set([...skills, skill]));
     }
-
-    const updatedSkills = new Set(skills);
-    updatedSkills.add(skill);
-
-    onSkillsChange(updatedSkills);
     setNewSkill("");
   }
 
@@ -38,7 +37,7 @@ export function SkillsInformation({
       <div>
         <h2 className="text-lg font-semibold text-[#252923]">Skills</h2>
         <p className="mt-1 text-sm text-[#777C74]">
-          Add your technical and professional skills.
+          Choose a suggestion or add your own skill.
         </p>
       </div>
 
@@ -50,17 +49,39 @@ export function SkillsInformation({
             value={newSkill}
             placeholder="e.g. Python, React, PostgreSQL"
             onChange={(event) => setNewSkill(event.target.value)}
+            onKeyDown={event => {
+              if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                addSkill(newSkill);
+              }
+            }}
           />
         </div>
 
         <button
           type="button"
-          onClick={addSkill}
+          onClick={() => addSkill(newSkill)}
           className="rounded-lg bg-[#286747] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#205438]"
         >
           Add
         </button>
       </div>
+
+      {newSkill.trim() && suggestions.length > 0 && (
+        <ul aria-label="Skill suggestions" className="flex flex-wrap gap-2">
+          {suggestions.map(skill => (
+            <li key={skill}>
+              <button
+                type="button"
+                onClick={() => addSkill(skill)}
+                className="rounded-full border border-[#E8E6DE] px-3 py-1.5 text-sm text-[#286747] hover:bg-[#F2F0E8]"
+              >
+                {skill}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <div className="flex flex-wrap gap-2">
         {[...skills].map((skill) => (

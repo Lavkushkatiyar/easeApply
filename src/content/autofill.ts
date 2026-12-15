@@ -10,6 +10,10 @@ const isChoiceInput = (element: HTMLInputElement): boolean =>
   ["radio", "checkbox"].includes(element.type);
 
 const hasValue = (element: FormElement): boolean => {
+  if (element instanceof HTMLSelectElement && element.multiple) {
+    return Array.from(element.selectedOptions).some(option => option.value !== "");
+  }
+
   if (element instanceof HTMLInputElement && isChoiceInput(element)) {
     return element.checked;
   }
@@ -154,11 +158,28 @@ const fillChoiceInput = (
   return false;
 };
 
+const fillSkillSelect = (element: HTMLSelectElement, options: HTMLOptionElement[]): boolean => {
+  const matches = Array.from(element.options).filter(option =>
+    !option.matches(":disabled") && options.includes(option),
+  );
+  if (!matches.length || (!element.multiple && matches.length !== 1)) return false;
+
+  for (const option of element.options) {
+    option.selected = matches.includes(option);
+  }
+  dispatchFieldEvents(element);
+  return matches.every(option => option.selected);
+};
+
 const fillField = (field: MappedField): boolean => {
   const { element, value } = field;
 
   if (!canFill(element)) {
     return false;
+  }
+
+  if (Array.isArray(value)) {
+    return element instanceof HTMLSelectElement && fillSkillSelect(element, value);
   }
 
   if (element instanceof HTMLInputElement) {

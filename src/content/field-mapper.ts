@@ -4,9 +4,11 @@ import { cleanQuery, matchAlias, normalizeText, type FieldKey } from "./field-al
 
 import { eligibleQuestion, type Predictions } from "./recognition";
 
+import { canonicalSkill, skillKey } from "../profile/skills";
+
 export interface MappedField {
   element: DetectedField["element"];
-  value: string;
+  value: string | HTMLOptionElement[];
 }
 
 export const createFieldMapping = (profile: UserProfile): Partial<Record<FieldKey, string>> => {
@@ -30,7 +32,7 @@ export const createFieldMapping = (profile: UserProfile): Partial<Record<FieldKe
     employmentStart: experience?.startDate,
     employmentEnd: experience?.current ? undefined : experience?.endDate,
     responsibilities: experience?.responsibilities.join("\n"),
-    skills: [...profile.skills].join(", "),
+    skills: [...new Map([...profile.skills].map(skill => [skillKey(skill), canonicalSkill(skill)])).values()].join(", "),
     linkedin: links.linkedin,
     github: links.github,
     portfolio: links.portfolio,
@@ -105,8 +107,22 @@ export const mapFields = (fields: DetectedField[], profile: UserProfile, predict
   const mapped: MappedField[] = [];
   for (const field of fields) {
     const key = resolveKey(field, predictions);
+    if (key === "skills" && field.element instanceof HTMLSelectElement) {
+      const savedSkills = new Set([...profile.skills].map(skillKey));
+      const matches = Array.from(field.element.options).filter(option =>
+        option.value && !option.matches(":disabled") && savedSkills.has(skillKey(option.text)),
+      );
+      if (matches.length && (field.element.multiple || matches.length === 1)) {
+        mapped.push({ element: field.element, value: matches });
+      }
+      continue;
+    }
     if (field.type === "number" && key !== "yearsOfExperience") continue;
     const value = key && values[key];
+    if (key === "skills" && (
+      field.element.getAttribute("role") === "combobox" ||
+      (cleanQuery(labelFor(field)) === "add a skill" && profile.skills.size > 1)
+    )) continue;
     if (value?.trim()) mapped.push({ element: field.element, value });
   }
   return mapped;
