@@ -1,9 +1,9 @@
 import type { UserProfile } from "../profile/profile.types";
 import type { DetectedField } from "./field-detector";
 import { matchAlias, type FieldKey } from "./field-aliases";
-import {cleanQuery} from "../utils/utils";
+import { cleanQuery } from "../utils/utils";
 
-
+import {getSectionType} from "./repeatable-mapper";
 import { eligibleQuestion, type Predictions } from "./recognition";
 
 import { uniqueSkills } from "../profile/skills";
@@ -69,11 +69,20 @@ export const unresolvedQuestions = (fields: DetectedField[]): string[] =>
   ).map(labelFor).filter(text => !matchAlias(text) && eligibleQuestion(text));
 
 export const mapFields = (fields: DetectedField[], profile: UserProfile, predictions: Predictions = {}): MappedField[] => {
-  const mappings = createRepeatableMappings(profile);
-  const values = createFieldMapping(profile, mappings);
+  const repeatableMappings = createRepeatableMappings(profile);
+  const values = createFieldMapping(profile, repeatableMappings);
   const recognize = (label: string): FieldKey | undefined =>
     eligibleQuestion(label) && Object.hasOwn(predictions, label) ? predictions[label] : undefined;
-  const repeatable = mapRepeatableFields(fields, mappings, labelFor, recognize);
+
+  const repeatableValues = mapRepeatableFields(
+    fields,
+    repeatableMappings,
+    labelFor,
+    recognize,
+  );
+
+  const repeatable = mapRepeatableFields(fields, repeatableMappings, labelFor, recognize);
+
   const skills = uniqueSkills(profile.skills);
   const mapped: MappedField[] = [];
   for (const field of fields) {
@@ -82,6 +91,18 @@ export const mapFields = (fields: DetectedField[], profile: UserProfile, predict
       if (value?.trim() && field.type !== "number") mapped.push({ element: field.element, value });
       continue;
     }
+    if (getSectionType(field.element)) {
+  const value = repeatableValues.get(field);
+
+  if (value?.trim()) {
+    mapped.push({
+      element: field.element,
+      value,
+    });
+  }
+
+  continue;
+}
     const label = labelFor(field);
     const key = getFieldKey(label, undefined, recognize);
     if (key === "skills" && (field.isCombobox || field.element instanceof HTMLSelectElement)) {

@@ -3,7 +3,7 @@ import type {
 } from "../profile/profile.types";
 
 import type { DetectedField } from "./field-detector";
-import {matchAlias, type FieldKey,} from "./field-aliases";
+import { matchAlias, type FieldKey, } from "./field-aliases";
 
 import { normalizeText, cleanQuery } from "../utils/utils";
 export type FieldMapping = Partial<Record<FieldKey, string>>;
@@ -52,6 +52,10 @@ const sectionAliases: Record<
         "expiry date": "certificationExpiryDate",
     },
 };
+const hasEntryData = (mapping: FieldMapping): boolean =>
+    Object.values(mapping).some(
+        (value) => Boolean(value?.trim()),
+    );
 
 export const createEducationMapping = (entry: EducationEntry): FieldMapping => ({
     university: entry.institution,
@@ -88,14 +92,19 @@ export const createCertificationMapping = (entry: CertificationEntry): FieldMapp
     certificationCredentialUrl: entry.credentialUrl,
 });
 
-export const createRepeatableMappings = (profile: UserProfile): Record<SectionType, FieldMapping[]> => ({
-    education: profile.education.map(createEducationMapping),
-    experience: profile.experience.map(createExperienceMapping),
-    projects: profile.projects.map(createProjectMapping),
-    certifications: profile.certifications.map(createCertificationMapping),
+export const createRepeatableMappings = (
+    profile: UserProfile,
+): Record<SectionType, FieldMapping[]> => ({
+    education: profile.education.map(createEducationMapping).filter(hasEntryData),
+
+    experience: profile.experience.map(createExperienceMapping).filter(hasEntryData),
+
+    projects: profile.projects.map(createProjectMapping).filter(hasEntryData),
+
+    certifications: profile.certifications.map(createCertificationMapping).filter(hasEntryData),
 });
 
-const sectionContainer = (element: DetectedField["element"]): Element | null => {
+export const sectionContainer = (element: DetectedField["element"]): Element | null => {
     return element.closest("fieldset, section, [role=group]") ??
         element.closest("form") ?? element.parentElement;
 }
@@ -112,7 +121,7 @@ export function sectionName(element: DetectedField["element"]): string {
     return normalizeText(preceding.at(-1)?.textContent ?? "");
 }
 
-const getSectionType = (element: DetectedField["element"]): SectionType | undefined => {
+export const getSectionType = (element: DetectedField["element"]): SectionType | undefined => {
     const name = sectionName(element).replace(/ \d+$/, "");
     if (/^(education|education history|educational qualifications?)$/.test(name)) return "education";
     if (/^(work experience|professional experience|employment history|experience)$/.test(name)) return "experience";

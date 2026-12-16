@@ -3,8 +3,10 @@ import type { Predictions } from "./recognition";
 import { mapFields, unresolvedQuestions } from "./field-mapper";
 import { autofillFields } from "./autofill";
 import { getProfile } from "../storage/profile-storage";
+import { createRepeatableMappings } from "./repeatable-mapper";
+import { prepareRepeatableSections } from "./repeatable-autofill";
 
-
+import { detectRepeatableSections, getRepeatableContainers } from "./repeatable-detector";
 interface ExtensionMessage {
   type: "DETECT_FIELDS" | "GET_QUESTIONS" | "AUTOFILL_FIELDS";
   predictions?: Predictions;
@@ -50,7 +52,14 @@ const handleAutofill = async (predictions?: Predictions): Promise<ExtensionRespo
   if (!profile) {
     return { error: "No saved profile found" };
   }
+  const mappings = createRepeatableMappings(profile);
 
+  const results = await prepareRepeatableSections(mappings);
+
+  console.table(results);
+  await prepareRepeatableSections(
+    createRepeatableMappings(profile),
+  );
   const fields = detectFormFields();
   const mappedFields = mapFields(fields, profile, predictions);
   const filledCount = await autofillFields(mappedFields);
@@ -61,7 +70,16 @@ const handleAutofill = async (predictions?: Predictions): Promise<ExtensionRespo
   };
 };
 
+const sections = detectRepeatableSections();
 
+console.table(
+  sections.map((section) => ({
+    type: section.type,
+    existingContainers:
+      getRepeatableContainers(section).length,
+    button: section.addButton.textContent?.trim(),
+  })),
+);
 declare global {
   interface Window {
     applyEaseInitialized?: boolean;
