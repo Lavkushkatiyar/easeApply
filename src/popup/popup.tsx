@@ -2,6 +2,7 @@
 import { recognize, type Predictions } from "../content/recognition";
 import { predictQuestions } from "./embeddings";
 import { useEffect, useState } from "react";
+import { FactSuggestions } from "../components/FactSuggestions";
 
 const getActiveTab = async () => {
   const [tab] = await chrome.tabs.query({
@@ -18,23 +19,8 @@ const executeScript = async (tabId: number) =>
     files: ["content/content.js"],
   });
 
-const scanFields = async (): Promise<number> => {
-  const tab = await getActiveTab();
-
-  if (tab?.id === undefined) {
-    return 0;
-  }
-
-  await executeScript(tab.id);
-
-  const response = await chrome.tabs.sendMessage(tab.id, {
-    type: "DETECT_FIELDS",
-  });
-
-  return response.detectedCount;
-};
-
 export default function Popup() {
+  const [tabId, setTabId] = useState<number | null>(null);
   const [detectedCount, setDetectedCount] = useState(0);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -43,8 +29,16 @@ export default function Popup() {
   useEffect(() => {
     const loadFields = async (): Promise<void> => {
       try {
-        const count = await scanFields();
-        setDetectedCount(count);
+        const tab = await getActiveTab();
+        if (tab?.id === undefined) return;
+
+        setTabId(tab.id);
+        await executeScript(tab.id);
+
+        const response = await chrome.tabs.sendMessage(tab.id, {
+          type: "DETECT_FIELDS",
+        });
+        setDetectedCount(response.detectedCount);
       } catch (error) {
         console.error("[ApplyEase] Field detection failed:", error);
       }
@@ -107,7 +101,7 @@ export default function Popup() {
           Manage profile
         </a>
       </header>
-    
+
       <section className="mt-6">
         <div className="flex items-center justify-between text-sm">
           <p>Fields detected</p>
@@ -145,6 +139,7 @@ export default function Popup() {
       >
         {busy ? "Filling…" : "Autofill"}
       </button>
+      {tabId !== null && <FactSuggestions activeTabId={tabId} />}
     </main>
   );
 }
