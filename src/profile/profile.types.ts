@@ -6,6 +6,25 @@ export interface EducationEntry {
   fieldOfStudy: string;
 }
 
+export interface ProjectEntry {
+  title: string;
+  description: string;
+  technologies: string[];
+  githubUrl: string;
+  liveUrl: string;
+  startDate: string;
+  endDate: string;
+}
+
+export interface CertificationEntry {
+  name: string;
+  issuer: string;
+  issueDate: string;
+  expiryDate: string;
+  credentialId: string;
+  credentialUrl: string;
+}
+
 export interface ExperienceEntry {
   company: string;
   jobTitle: string;
@@ -27,7 +46,8 @@ export interface UserProfile {
   yearsOfExperience: string;
   availableStartDate: string;
   noticePeriod: string;
-
+  projects: ProjectEntry[];
+  certifications: CertificationEntry[];
   education: EducationEntry[];
   experience: ExperienceEntry[];
   skills: Set<string>;
@@ -70,6 +90,8 @@ export const createEmptyProfile = (): UserProfile => ({
   noticePeriod: "",
   education: [],
   experience: [],
+  projects: [],
+  certifications: [],
   skills: new Set(),
   links: { linkedin: "", github: "", portfolio: "" },
 });
