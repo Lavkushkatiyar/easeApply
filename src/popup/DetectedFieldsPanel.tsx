@@ -5,19 +5,22 @@ import type { FieldReview } from "../content/content";
 interface DetectedFieldsPanelProps {
   application?: ApplicationDetails;
   fields: FieldReview[];
-  action: "review" | "fill" | null;
+  action: "review" | "fill" | "focus" | null;
+  completed: boolean;
   notice: string;
   onAutofill: () => void;
   onRescan: () => void;
+  onReviewRemaining: () => void;
   children: ReactNode;
 }
 
 export function DetectedFieldsPanel({
-  application, fields, action, notice, onAutofill, onRescan, children,
+  application, fields, action, completed, notice, onAutofill, onRescan, onReviewRemaining, children,
 }: DetectedFieldsPanelProps) {
   const context = [application?.title, application?.company].filter(Boolean).join(" · ");
   const recognized = fields.filter(field => field.recognized).length;
   const filled = fields.filter(field => field.filled).length;
+  const remaining = fields.length - filled;
 
   return (
     <section className="application-panel" aria-labelledby="detected-fields-title">
@@ -25,10 +28,26 @@ export function DetectedFieldsPanel({
         <div role="status">
           {context && <p className="detected-context">{context}</p>}
           <h1 id="detected-fields-title">
-            {fields.length} {fields.length === 1 ? "field" : "fields"} detected
+            {completed
+              ? `${filled} of ${fields.length} ${fields.length === 1 ? "field" : "fields"} filled`
+              : `${fields.length} ${fields.length === 1 ? "field" : "fields"} detected`}
           </h1>
-          <p className="detected-progress">{filled} of {fields.length} filled</p>
+          <p className="detected-progress">
+            {completed ? `${remaining} remaining` : `${filled} of ${fields.length} filled`}
+          </p>
         </div>
+        {completed && (
+          <div
+            className="results-progress"
+            role="progressbar"
+            aria-label="Application fields filled"
+            aria-valuenow={filled}
+            aria-valuemin={0}
+            aria-valuemax={fields.length}
+          >
+            <span style={{ width: `${fields.length ? filled / fields.length * 100 : 0}%` }} />
+          </div>
+        )}
 
         <div className="detected-grid" aria-hidden="true">
           {fields.map(({ recognized: matched, filled: complete }, index) => (
@@ -48,22 +67,30 @@ export function DetectedFieldsPanel({
 
         <dl className="detected-stats">
           <div><dt>Detected</dt><dd>{fields.length}</dd></div>
-          <div><dt>Recognized</dt><dd>{recognized}</dd></div>
-          <div><dt>Needs review</dt><dd>{fields.length - recognized}</dd></div>
+          <div><dt>{completed ? "Filled" : "Recognized"}</dt><dd>{completed ? filled : recognized}</dd></div>
+          <div><dt>{completed ? "Remaining" : "Needs review"}</dt><dd>{completed ? remaining : fields.length - recognized}</dd></div>
         </dl>
       </div>
 
-      <div className="detected-actions">
-        <button className="panel-button application-button" type="button" onClick={onAutofill} disabled={action !== null || recognized === 0}>
-          {action === "fill" ? "Filling…" : "Autofill"}
-        </button>
-        <button className="panel-button detected-rescan" type="button" onClick={onRescan} disabled={action !== null}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M20 10a8 8 0 1 0-.8 6.2M20 5v5h-5" />
-          </svg>
-          {action === "review" ? "Rescanning…" : "Rescan"}
-        </button>
-      </div>
+      {completed ? (
+        remaining > 0 && (
+          <button className="panel-button application-button" type="button" onClick={onReviewRemaining} disabled={action !== null}>
+            {action === "focus" ? "Finding next field…" : "Review Remaining"}
+          </button>
+        )
+      ) : (
+        <div className="detected-actions">
+          <button className="panel-button application-button" type="button" onClick={onAutofill} disabled={action !== null || recognized === 0}>
+            {action === "fill" ? "Filling…" : "Autofill"}
+          </button>
+          <button className="panel-button detected-rescan" type="button" onClick={onRescan} disabled={action !== null}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M20 10a8 8 0 1 0-.8 6.2M20 5v5h-5" />
+            </svg>
+            {action === "review" ? "Rescanning…" : "Rescan"}
+          </button>
+        </div>
+      )}
       {notice && <p className="application-notice" role="status">{notice}</p>}
       <div className="application-suggestions">{children}</div>
     </section>

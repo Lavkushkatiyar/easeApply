@@ -274,26 +274,71 @@
   gap: 8px;
 }
 
-.application-suggestions article {
-  display: grid;
-  gap: 5px;
-  padding: 12px;
-  border: 1px solid var(--panel-border);
-  border-radius: 12px;
-  background: var(--panel-surface);
-  color: var(--panel-ink);
+.suggestion-card h2 {
+  color: var(--panel-green);
+  font-family: Fraunces, Georgia, serif;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.suggestion-question {
+  margin-top: 5px;
+  color: var(--panel-muted);
   font-size: 13px;
   overflow-wrap: anywhere;
 }
 
-.application-suggestions button {
-  justify-self: start;
-  padding: 4px 8px;
-  border: 1px solid var(--panel-border);
-  border-radius: 6px;
-  background: #fffdf8;
+.suggestion-answer {
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #eeebe3;
+  box-shadow: inset 2px 2px 5px #202b2518;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.suggestion-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.suggestion-actions button {
+  border-radius: 999px;
+}
+
+.suggestion-dismiss {
+  background: #eeebe3;
   color: var(--panel-green);
-  cursor: pointer;
+  box-shadow: 0 3px 8px #26372a15, inset 0 1px #fff;
+}
+
+.suggestion-dismiss:hover:not(:disabled) {
+  background: #e5e2d8;
+  box-shadow: 0 5px 10px #26372a20, inset 0 1px #fff;
+}
+
+.results-progress {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #eeebe3;
+  box-shadow: inset 1px 1px 4px #202b2526;
+}
+
+.results-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #225943, #3d755d);
+  transform-origin: left;
+  animation: results-progress-enter 340ms cubic-bezier(.22, 1, .36, 1) both;
+  transition: width var(--panel-button-ease);
+}
+
+@keyframes results-progress-enter {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
 }
 
 .detected-context,
@@ -404,7 +449,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .detected-cell {
+  .detected-cell,
+  .results-progress span {
+    animation: none;
     transition: none;
   }
 }

@@ -29,7 +29,9 @@ const executeScript = async (tabId: number) =>
 export default function Popup() {
   const [tabId, setTabId] = useState<number | null>(null);
   const [detectedCount, setDetectedCount] = useState(0);
-  const [action, setAction] = useState<"review" | "fill" | null>(null);
+  const [action, setAction] = useState<"review" | "fill" | "focus" | null>(null);
+  const [completed, setCompleted] = useState(false);
+  const [answerSaved, setAnswerSaved] = useState(false);
   const [notice, setNotice] = useState("");
   const [fields, setFields] = useState<FieldReview[] | null>(null);
   const [application, setApplication] = useState<ApplicationDetails>();
@@ -37,12 +39,16 @@ export default function Popup() {
   const [scanStatus, setScanStatus] = useState<ScanStatus>("scanning");
   const [profileStatus, setProfileStatus] = useState<ProfileStatus>("Checking…");
   const scanRequest = useRef(0);
+  const resultDocument = useRef<{ tabId: number; documentId: string; predictions: Predictions } | null>(null);
 
   const scanActiveTab = useCallback(async (): Promise<void> => {
     const request = ++scanRequest.current;
     setScanStatus("scanning");
     setNotice("");
     setFields(null);
+    setCompleted(false);
+    setAnswerSaved(false);
+    resultDocument.current = null;
     setApplication(undefined);
 
     try {
@@ -151,6 +157,11 @@ export default function Popup() {
       }
       setDetectedCount(response.fields.length);
       setFields(response.fields);
+      if (nextAction === "fill") {
+        resultDocument.current = { tabId, documentId: injection.documentId, predictions };
+        setAnswerSaved(false);
+        setCompleted(true);
+      }
     } catch {
       if (request === scanRequest.current) setNotice("Could not access this form. Reopen the panel on the form tab.");
     } finally {
@@ -158,8 +169,45 @@ export default function Popup() {
     }
   };
 
+  const reviewRemaining = async (): Promise<void> => {
+    const result = resultDocument.current;
+    if (action || !result) return;
+    const request = scanRequest.current;
+    setAction("focus");
+    setNotice("");
+
+    try {
+      const tab = await getActiveTab();
+      if (request !== scanRequest.current) return;
+      if (tab?.id !== result.tabId) {
+        setNotice("Return to the application tab to review its fields.");
+        return;
+      }
+      const response = await chrome.tabs.sendMessage(
+        result.tabId,
+        { type: "FOCUS_REMAINING", predictions: result.predictions },
+        { documentId: result.documentId },
+      );
+      if (request !== scanRequest.current) return;
+      if (response.error) {
+        setNotice(response.error);
+        return;
+      }
+      setFields(response.fields);
+      setNotice(response.focused ? "Moved to the next empty field on the application." : "");
+    } catch {
+      if (request === scanRequest.current) setNotice("Could not review this form. Rescan the application tab.");
+    } finally {
+      setAction(null);
+    }
+  };
+
+  const panelNote = answerSaved
+    ? "Saved for next time."
+    : completed ? "Done! Your turn to review." : undefined;
+
   return (
-    <PanelShell>
+    <PanelShell note={panelNote}>
       {scanStatus !== "ready" || detectedCount === 0 ? (
         <IdlePanel
           scanStatus={scanStatus}
@@ -171,11 +219,13 @@ export default function Popup() {
           application={application}
           fields={fields}
           action={action}
+          completed={completed}
           notice={notice}
           onAutofill={() => { void handleAction("fill"); }}
           onRescan={() => { void handleAction("review"); }}
+          onReviewRemaining={() => { void reviewRemaining(); }}
         >
-          {tabId !== null && <FactSuggestions activeTabId={tabId} />}
+          {tabId !== null && <FactSuggestions activeTabId={tabId} onSaved={() => setAnswerSaved(true)} />}
         </DetectedFieldsPanel>
       ) : (
         <ApplicationPanel

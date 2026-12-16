@@ -2,7 +2,12 @@ import type { ReactNode } from "react";
 import pip from "./assets/pip.webp";
 import "./panel.css";
 
-export function PanelShell({ children }: { children: ReactNode }) {
+interface PanelShellProps {
+  children: ReactNode;
+  note?: string;
+}
+
+export function PanelShell({ children, note = "Ready to apply when you are." }: PanelShellProps) {
   return (
     <main className="panel-shell">
       <header className="panel-header">
@@ -34,7 +39,7 @@ export function PanelShell({ children }: { children: ReactNode }) {
 
       <footer className="panel-footer">
         <img className="panel-pip" src={pip} width="96" height="96" alt="Pip, the ApplyEase folded-paper assistant" />
-        <p className="panel-pip-note">Ready to apply when you are.</p>
+        <p className="panel-pip-note" role="status">{note}</p>
       </footer>
     </main>
   );
