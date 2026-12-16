@@ -5,8 +5,12 @@ import { autofillFields } from "./autofill";
 import { getProfile } from "../storage/profile-storage";
 import { createRepeatableMappings } from "./repeatable-mapper";
 import { prepareRepeatableSections } from "./repeatable-autofill";
-
-import { detectRepeatableSections, getRepeatableContainers } from "./repeatable-detector";
+import { stopFactCapture, startFactCapture } from "./fact-capture";
+declare global {
+  interface Window {
+    applyEaseInitialized?: boolean;
+  }
+}
 interface ExtensionMessage {
   type: "DETECT_FIELDS" | "GET_QUESTIONS" | "AUTOFILL_FIELDS";
   predictions?: Predictions;
@@ -18,6 +22,8 @@ interface ExtensionResponse {
   questions?: string[];
   error?: string;
 }
+
+
 
 const handleMessage = (
   message: ExtensionMessage,
@@ -46,6 +52,11 @@ const handleMessage = (
   return true;
 };
 
+
+if (!window.applyEaseInitialized) {
+  chrome.runtime.onMessage.addListener(handleMessage);
+  window.applyEaseInitialized = true;
+}
 const handleAutofill = async (predictions?: Predictions): Promise<ExtensionResponse> => {
   const profile = await getProfile();
 
@@ -62,31 +73,26 @@ const handleAutofill = async (predictions?: Predictions): Promise<ExtensionRespo
   );
   const fields = detectFormFields();
   const mappedFields = mapFields(fields, profile, predictions);
+
+  stopFactCapture();
   const filledCount = await autofillFields(mappedFields);
+  const mappedElements = new Set(
+    mappedFields.map((field) => field.element),
+  );
+
+  const unresolvedFields = fields.filter(
+    (field) => !mappedElements.has(field.element),
+  );
+
+  startFactCapture(unresolvedFields, (suggestion) => {
+    void chrome.runtime.sendMessage({
+      type: "FACT_SUGGESTION",
+      suggestion,
+    }).catch(() => undefined);
+  });
 
   return {
     detectedCount: fields.length,
     filledCount,
   };
 };
-
-const sections = detectRepeatableSections();
-
-console.table(
-  sections.map((section) => ({
-    type: section.type,
-    existingContainers:
-      getRepeatableContainers(section).length,
-    button: section.addButton.textContent?.trim(),
-  })),
-);
-declare global {
-  interface Window {
-    applyEaseInitialized?: boolean;
-  }
-}
-
-if (!window.applyEaseInitialized) {
-  chrome.runtime.onMessage.addListener(handleMessage);
-  window.applyEaseInitialized = true;
-}
