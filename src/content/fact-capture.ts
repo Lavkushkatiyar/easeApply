@@ -22,7 +22,7 @@ const controlsListbox = (
         listbox.id && controls.split(/\s+/).includes(listbox.id),
     );
 };
-const BLOCKED_QUESTIONS =
+export const BLOCKED_QUESTIONS =
     /\b(password|passcode|otp|pin|aadhaar|passport|bank account|cvv)\b/i;
 
 let captureController: AbortController | undefined;
@@ -32,13 +32,13 @@ const getLabel = (field: DetectedField): string =>
     field.element.getAttribute("aria-label")?.trim() ||
     "";
 
-const getChoiceLabel = (element: HTMLInputElement): string =>
+export const getChoiceLabel = (element: HTMLInputElement): string =>
     Array.from(element.labels ?? [])
         .map((label) => label.textContent?.trim() ?? "")
         .join(" ")
         .trim() || element.value;
 
-const getChoiceGroup = (
+export const getChoiceGroup = (
     element: HTMLInputElement,
 ): Element | null =>
     element.closest('fieldset, [role="group"], [role="radiogroup"]');
