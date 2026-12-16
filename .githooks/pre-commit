@@ -1,5 +1,7 @@
 #!/bin/sh
 set -eu
 
+npm run lint:staged
 git diff --cached --check
-npm run check
+npm run typecheck
+npm test
