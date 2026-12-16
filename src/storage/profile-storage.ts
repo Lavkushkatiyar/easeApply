@@ -5,6 +5,7 @@ import {
   type ExperienceEntry,
   type UserProfile,
 } from "../profile/profile.types";
+import { sortByLatest } from "../utils/sort_by_latest";
 
 const PROFILE_STORAGE_KEY = "userProfile";
 
@@ -20,7 +21,11 @@ export async function saveProfile(profile: UserProfile): Promise<void> {
     ...profile,
     skills: Array.from(profile.skills),
   };
-
+  const orderedProfile = {
+    ...profile,
+    education: sortByLatest(profile.education),
+    experience: sortByLatest(profile.experience),
+  };
   await chrome.storage.local.set({
     [PROFILE_STORAGE_KEY]: profileToSave,
   });
