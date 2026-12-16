@@ -3,6 +3,7 @@ import {
   type DetectedField,
 } from "./field-detector";
 
+import { detectApplicationDetails, type ApplicationDetails } from "./application-details";
 import type { Predictions } from "./recognition";
 
 import {
@@ -31,6 +32,7 @@ interface ExtensionMessage {
 
 interface ExtensionResponse {
   detectedCount?: number;
+  application?: ApplicationDetails;
   filledCount?: number;
   questions?: string[];
   error?: string;
@@ -111,6 +113,7 @@ const handleMessage = (
 
     sendResponse({
       detectedCount: fields.length,
+      application: fields.length ? detectApplicationDetails() : undefined,
     });
 
     return false;
