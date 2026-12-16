@@ -1,23 +1,18 @@
-import type { ReactNode } from "react";
 import type { ApplicationDetails } from "../content/application-details";
 
 interface ApplicationPanelProps {
   application?: ApplicationDetails;
   detectedCount: number;
-  filledCount: number | null;
   busy: boolean;
   notice: string;
   onStart: () => void;
-  children: ReactNode;
 }
 
 export function ApplicationPanel({
-  application, detectedCount, filledCount, busy, notice, onStart, children,
+  application, detectedCount, busy, notice, onStart,
 }: ApplicationPanelProps) {
   const title = application?.title || "Application detected";
-  const progress = filledCount === null
-    ? `${detectedCount} ${detectedCount === 1 ? "field" : "fields"} detected`
-    : `${filledCount} of ${detectedCount} fields filled`;
+  const progress = `${detectedCount} ${detectedCount === 1 ? "field" : "fields"} detected`;
 
   return (
     <section className="application-panel" aria-labelledby="application-title">
@@ -26,19 +21,16 @@ export function ApplicationPanel({
           <h1 id="application-title">{title}</h1>
           {application?.company && <p className="application-company">{application.company}</p>}
           <p className="panel-description">
-            {filledCount === null
-              ? "Use your saved profile, work history, and answers to fill this form."
-              : "Review your answers on the application before submitting."}
+            Use your saved profile, work history, and answers to fill this form.
           </p>
         </div>
         <p className="application-progress" role="status">{progress}</p>
       </div>
 
       <button className="panel-button application-button" type="button" onClick={onStart} disabled={busy}>
-        {busy ? "Filling application…" : filledCount === null ? "Start Application" : "Autofill again"}
+        {busy ? "Scanning fields…" : "Start Application"}
       </button>
       {notice && <p className="application-notice" role="status">{notice}</p>}
-      <div className="application-suggestions">{children}</div>
     </section>
   );
 }

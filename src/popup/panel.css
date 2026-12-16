@@ -295,3 +295,116 @@
   color: var(--panel-green);
   cursor: pointer;
 }
+
+.detected-context,
+.detected-progress {
+  color: var(--panel-muted);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.detected-context {
+  margin-bottom: 5px;
+}
+
+.detected-progress {
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.detected-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: clamp(4px, 2vw, 8px);
+}
+
+.detected-cell {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border: 1px solid #e8e4d9;
+  border-radius: 7px;
+  background: #eeebe3;
+  box-shadow: inset 2px 2px 4px #202b2517, inset -1px -1px 3px #ffffffb8;
+  transition: background-color var(--panel-button-ease), box-shadow var(--panel-button-ease);
+}
+
+.detected-cell[data-state="review"] {
+  border: 1px dashed #899488;
+}
+
+.detected-cell[data-state="filled"] {
+  border-color: #174c39;
+  background: linear-gradient(155deg, #29624b, #174c39);
+  color: #fffdf8;
+  box-shadow: inset 0 1px #ffffff25, 0 2px 6px #174c3929;
+}
+
+.detected-cell svg {
+  width: 65%;
+  height: 65%;
+  max-width: 18px;
+}
+
+.detected-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 8px 4px;
+  border-radius: 12px;
+  background: #eeebe3;
+  box-shadow: inset 2px 2px 5px #202b2518, inset -1px -1px 3px #ffffffb8;
+  text-align: center;
+}
+
+.detected-stats div {
+  display: flex;
+  flex-direction: column-reverse;
+  padding-inline: 2px;
+}
+
+.detected-stats div + div {
+  border-left: 1px solid var(--panel-border);
+}
+
+.detected-stats dt {
+  color: var(--panel-muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.detected-stats dd {
+  color: var(--panel-green);
+  font-family: Fraunces, Georgia, serif;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.detected-actions {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+}
+
+.detected-actions .application-button {
+  width: 100%;
+}
+
+.detected-rescan {
+  min-height: 40px;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--panel-green);
+}
+
+.detected-rescan:hover:not(:disabled) {
+  background: #eeebe3;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .detected-cell {
+    transition: none;
+  }
+}

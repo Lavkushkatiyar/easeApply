@@ -4,6 +4,8 @@ import { predictQuestions } from "./embeddings";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FactSuggestions } from "../components/FactSuggestions";
 import { getProfile } from "../storage/profile-storage";
+import type { FieldReview } from "../content/content";
+import { DetectedFieldsPanel } from "./DetectedFieldsPanel";
 import type { ApplicationDetails } from "../content/application-details";
 import { ApplicationPanel } from "./ApplicationPanel";
 import { PanelShell } from "./PanelShell";
@@ -27,9 +29,9 @@ const executeScript = async (tabId: number) =>
 export default function Popup() {
   const [tabId, setTabId] = useState<number | null>(null);
   const [detectedCount, setDetectedCount] = useState(0);
-  const [busy, setBusy] = useState(false);
+  const [action, setAction] = useState<"review" | "fill" | null>(null);
   const [notice, setNotice] = useState("");
-  const [filledCount, setFilledCount] = useState<number | null>(null);
+  const [fields, setFields] = useState<FieldReview[] | null>(null);
   const [application, setApplication] = useState<ApplicationDetails>();
 
   const [scanStatus, setScanStatus] = useState<ScanStatus>("scanning");
@@ -40,7 +42,7 @@ export default function Popup() {
     const request = ++scanRequest.current;
     setScanStatus("scanning");
     setNotice("");
-    setFilledCount(null);
+    setFields(null);
     setApplication(undefined);
 
     try {
@@ -114,10 +116,10 @@ export default function Popup() {
     };
   }, []);
 
-  const handleAutofill = async (): Promise<void> => {
-    if (busy) return;
+  const handleAction = async (nextAction: "review" | "fill"): Promise<void> => {
+    if (action) return;
     const request = scanRequest.current;
-    setBusy(true);
+    setAction(nextAction);
     setNotice("");
     try {
       const tab = await getActiveTab();
@@ -140,19 +142,19 @@ export default function Popup() {
         return;
       }
       const response = await chrome.tabs.sendMessage(
-        tabId, { type: "AUTOFILL_FIELDS", predictions }, target,
+        tabId, { type: nextAction === "review" ? "REVIEW_FIELDS" : "AUTOFILL_FIELDS", predictions }, target,
       );
       if (request !== scanRequest.current) return;
       if (response.error) {
         setNotice(response.error);
         return;
       }
-      setDetectedCount(response.detectedCount);
-      setFilledCount(response.filledCount);
+      setDetectedCount(response.fields.length);
+      setFields(response.fields);
     } catch {
       if (request === scanRequest.current) setNotice("Could not access this form. Reopen the panel on the form tab.");
     } finally {
-      setBusy(false);
+      setAction(null);
     }
   };
 
@@ -164,17 +166,25 @@ export default function Popup() {
           profileStatus={profileStatus}
           onScan={() => { void scanActiveTab(); }}
         />
+      ) : fields ? (
+        <DetectedFieldsPanel
+          application={application}
+          fields={fields}
+          action={action}
+          notice={notice}
+          onAutofill={() => { void handleAction("fill"); }}
+          onRescan={() => { void handleAction("review"); }}
+        >
+          {tabId !== null && <FactSuggestions activeTabId={tabId} />}
+        </DetectedFieldsPanel>
       ) : (
         <ApplicationPanel
           application={application}
           detectedCount={detectedCount}
-          filledCount={filledCount}
-          busy={busy}
+          busy={action !== null}
           notice={notice}
-          onStart={() => { void handleAutofill(); }}
-        >
-          {tabId !== null && <FactSuggestions activeTabId={tabId} />}
-        </ApplicationPanel>
+          onStart={() => { void handleAction("review"); }}
+        />
       )}
     </PanelShell>
   );
