@@ -1,8 +1,10 @@
 
 import { recognize, type Predictions } from "../content/recognition";
 import { predictQuestions } from "./embeddings";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FactSuggestions } from "../components/FactSuggestions";
+import { getProfile } from "../storage/profile-storage";
+import { IdlePanel, type ProfileStatus, type ScanStatus } from "./IdlePanel";
 
 const getActiveTab = async () => {
   const [tab] = await chrome.tabs.query({
@@ -26,29 +28,89 @@ export default function Popup() {
   const [notice, setNotice] = useState("");
   const [filledCount, setFilledCount] = useState(0);
 
-  useEffect(() => {
-    const loadFields = async (): Promise<void> => {
-      try {
-        const tab = await getActiveTab();
-        if (tab?.id === undefined) return;
+  const [scanStatus, setScanStatus] = useState<ScanStatus>("scanning");
+  const [profileStatus, setProfileStatus] = useState<ProfileStatus>("Checking…");
+  const scanRequest = useRef(0);
 
-        setTabId(tab.id);
-        await executeScript(tab.id);
+  const scanActiveTab = useCallback(async (): Promise<void> => {
+    const request = ++scanRequest.current;
+    setScanStatus("scanning");
+    setNotice("");
+    setFilledCount(0);
 
-        const response = await chrome.tabs.sendMessage(tab.id, {
-          type: "DETECT_FIELDS",
-        });
-        setDetectedCount(response.detectedCount);
-      } catch (error) {
-        console.error("[ApplyEase] Field detection failed:", error);
+    try {
+      const tab = await getActiveTab();
+      if (request !== scanRequest.current) return;
+      if (tab?.id === undefined) {
+        setScanStatus("unavailable");
+        return;
       }
+
+      const [injection] = await executeScript(tab.id);
+      const response = await chrome.tabs.sendMessage(
+        tab.id, { type: "DETECT_FIELDS" }, { documentId: injection.documentId },
+      );
+      if (request !== scanRequest.current) return;
+      if (typeof response?.detectedCount !== "number") {
+        setScanStatus("unavailable");
+        return;
+      }
+      setTabId(tab.id);
+      setDetectedCount(response.detectedCount);
+      setScanStatus("ready");
+    } catch {
+      if (request === scanRequest.current) setScanStatus("unavailable");
+    }
+  }, []);
+
+  useEffect(() => {
+    const onActivated = () => { void scanActiveTab(); };
+    const onUpdated = (
+      _tabId: number,
+      change: chrome.tabs.OnUpdatedInfo,
+      tab: chrome.tabs.Tab,
+    ) => {
+      if (tab.active && change.status === "complete") void scanActiveTab();
     };
 
-    void loadFields();
+    chrome.tabs.onActivated.addListener(onActivated);
+    chrome.tabs.onUpdated.addListener(onUpdated);
+    void scanActiveTab();
+    return () => {
+      scanRequest.current++;
+      chrome.tabs.onActivated.removeListener(onActivated);
+      chrome.tabs.onUpdated.removeListener(onUpdated);
+    };
+  }, [scanActiveTab]);
+
+  useEffect(() => {
+    let request = 0;
+    const loadProfileStatus = async () => {
+      const current = ++request;
+      try {
+        const profile = await getProfile();
+        if (current !== request) return;
+        const ready = profile?.firstName.trim() && profile.lastName.trim() && profile.email.trim();
+        setProfileStatus(ready ? "Ready" : "Needs setup");
+      } catch {
+        if (current === request) setProfileStatus("Unavailable");
+      }
+    };
+    const onProfileChange = (changes: Record<string, chrome.storage.StorageChange>) => {
+      if (Object.hasOwn(changes, "userProfile")) void loadProfileStatus();
+    };
+
+    chrome.storage.local.onChanged.addListener(onProfileChange);
+    void loadProfileStatus();
+    return () => {
+      request++;
+      chrome.storage.local.onChanged.removeListener(onProfileChange);
+    };
   }, []);
 
   const handleAutofill = async (): Promise<void> => {
     if (busy) return;
+    const request = scanRequest.current;
     setBusy(true);
     setNotice("");
     try {
@@ -63,15 +125,18 @@ export default function Popup() {
         predictions = await recognize(questions, predictQuestions);
       } catch (error) {
         console.warn("MiniLM unavailable", error);
-        setNotice("Model unavailable. Used exact matches only.");
+        if (request === scanRequest.current) setNotice("Model unavailable. Used exact matches only.");
       }
-      if ((await getActiveTab())?.id !== tabId) {
+      const activeTab = await getActiveTab();
+      if (request !== scanRequest.current) return;
+      if (activeTab?.id !== tabId) {
         setNotice("Tab changed. Click Autofill again.");
         return;
       }
       const response = await chrome.tabs.sendMessage(
         tabId, { type: "AUTOFILL_FIELDS", predictions }, target,
       );
+      if (request !== scanRequest.current) return;
       if (response.error) {
         setNotice(response.error);
         return;
@@ -79,11 +144,21 @@ export default function Popup() {
       setDetectedCount(response.detectedCount);
       setFilledCount(response.filledCount);
     } catch {
-      setNotice("Could not access this form. Reopen the panel on the form tab.");
+      if (request === scanRequest.current) setNotice("Could not access this form. Reopen the panel on the form tab.");
     } finally {
       setBusy(false);
     }
   };
+
+  if (scanStatus !== "ready" || detectedCount === 0) {
+    return (
+      <IdlePanel
+        scanStatus={scanStatus}
+        profileStatus={profileStatus}
+        onScan={() => { void scanActiveTab(); }}
+      />
+    );
+  }
 
   return (
     <main className="flex min-h-screen w-full flex-col bg-[#FAF9F6] p-6 text-[#252923]">
