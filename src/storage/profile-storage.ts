@@ -5,7 +5,7 @@ import {
   type ExperienceEntry,
   type UserProfile,
 } from "../profile/profile.types";
-import { sortByLatest } from "../utils/sort_by_latest";
+import { sortByLatest } from "../utils/sortByLatest";
 
 const PROFILE_STORAGE_KEY = "userProfile";
 
@@ -17,17 +17,15 @@ interface StoredProfile extends Partial<Omit<UserProfile, "skills" | "education"
   experience?: StoredExperience | StoredExperience[];
 }
 export async function saveProfile(profile: UserProfile): Promise<void> {
-  const profileToSave = {
-    ...profile,
-    skills: Array.from(profile.skills),
-  };
+  const skills = Array.from(profile.skills);
   const orderedProfile = {
     ...profile,
     education: sortByLatest(profile.education),
     experience: sortByLatest(profile.experience),
+    skills: skills,
   };
   await chrome.storage.local.set({
-    [PROFILE_STORAGE_KEY]: profileToSave,
+    [PROFILE_STORAGE_KEY]: orderedProfile,
   });
 }
 

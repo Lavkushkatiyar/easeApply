@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { sortByLatest } from "../src/utils/sort_by_latest.ts";
+import { sortByLatest } from "../src/utils/sortByLatest.ts";
 
 test("sorts entries by start date from latest to earliest", () => {
   const entries = [
