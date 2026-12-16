@@ -9,11 +9,13 @@ test("fills an empty editable input and emits events without replacing existing 
   const empty = field("First name", group).element;
   const filled = field("Last name", group, { value: "Existing" }).element;
   const disabled = field("Email", group, { disabled: true }).element;
+  const filledElements = [];
   assert.equal(await autofillFields([
     { element: empty, value: "Sam" },
     { element: filled, value: "Patel" },
     { element: disabled, value: "sam@example.test" },
-  ]), 1);
+  ], element => filledElements.push(element)), 1);
+  assert.deepEqual(filledElements, [empty]);
   assert.equal(empty.value, "Sam");
   assert.deepEqual(empty.events, ["input", "change"]);
   assert.equal(filled.value, "Existing");
