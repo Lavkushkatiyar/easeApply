@@ -1,6 +1,7 @@
 // Keep each alias specific to one profile value. Generic dates need section context.
 
-import { normalizeText, cleanQuery } from "../utils/utils";
+import { normalizeText, cleanQuery } from "../utils/utils.ts";
+export { normalizeText, cleanQuery } from "../utils/utils.ts";
 
 export const fieldDefinitions = {
   firstName: [

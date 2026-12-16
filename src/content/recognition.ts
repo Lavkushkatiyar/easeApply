@@ -1,4 +1,5 @@
-import { cleanQuery, matchAlias, normalizeText, type FieldKey } from "./field-aliases.ts";
+import {  matchAlias,  type FieldKey } from "./field-aliases.ts";
+import { normalizeText, cleanQuery } from "../utils/utils.ts";
 
 const MIN_SCORE = 0.4;
 const MIN_MARGIN = 0.08;
