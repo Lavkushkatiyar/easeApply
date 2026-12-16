@@ -56,7 +56,7 @@ export const Profile = () => {
           <ApplicationInformation profile={profile} onFieldChange={updateProfileField} />
           <ProfileEntries
             title="Education"
-            entryLabel="Qualification"
+            entryLabel="Education"
             entries={profile.education}
             createEntry={createEducationEntry}
             onChange={entries => updateProfileField("education", entries)}
@@ -64,7 +64,7 @@ export const Profile = () => {
           />
           <ProfileEntries
             title="Professional experience"
-            entryLabel="Role"
+            entryLabel="Experience"
             entries={profile.experience}
             createEntry={createExperienceEntry}
             onChange={entries => updateProfileField("experience", entries)}
