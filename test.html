@@ -103,42 +103,58 @@
 
   <section>
     <h2>Education</h2>
-    <p>Add your most recent educational qualification.</p>
-
-    <label for="institution">Institution</label>
-    <input id="institution" name="institution" type="text">
-
-    <label for="degree">Degree</label>
-    <input id="degree" name="degree" type="text">
-
-    <label for="educationStartDate">Start date</label>
-    <input id="educationStartDate" name="educationStartDate" type="date">
-
-    <label for="educationEndDate">End date</label>
-    <input id="educationEndDate" name="educationEndDate" type="date">
-
-    <label for="fieldOfStudy">field of study</label>
-    <input id="fieldOfStudy" name="fieldOfStudy" type="text">
+    <p>Add one or more educational qualifications.</p>
+    <div id="educationEntries" class="repeatable-entries"></div>
+    <template id="educationTemplate">
+      <fieldset class="repeatable-entry">
+        <legend></legend>
+        <label>Institution
+          <input type="text" data-field="institution">
+        </label>
+        <label>Degree
+          <input type="text" data-field="degree">
+        </label>
+        <label>Start date
+          <input type="date" data-field="startDate">
+        </label>
+        <label>End date
+          <input type="date" data-field="endDate">
+        </label>
+        <label>Field of study
+          <input type="text" data-field="fieldOfStudy">
+        </label>
+        <button type="button" class="remove-entry">Remove education</button>
+      </fieldset>
+    </template>
+    <button id="addEducation" type="button">Add education</button>
   </section>
 
   <section>
     <h2>Professional Experience</h2>
-    <p>Add your professional work experience.</p>
-
-    <label for="company">Company</label>
-    <input id="company" name="company" type="text">
-
-    <label for="jobTitle">Job title</label>
-    <input id="jobTitle" name="jobTitle" type="text">
-
-    <label for="experienceStartDate">start date</label>
-    <input id="experienceStartDate" name="experienceStartDate" type="date">
-
-    <label for="experienceEndDate">end date</label>
-    <input id="experienceEndDate" name="experienceEndDate" type="date">
-
-    <label for="responsibilities">Responsibilities</label>
-    <textarea id="responsibilities" name="responsibilities"></textarea>
+    <p>Add one or more professional roles.</p>
+    <div id="experienceEntries" class="repeatable-entries"></div>
+    <template id="experienceTemplate">
+      <fieldset class="repeatable-entry">
+        <legend></legend>
+        <label>Company
+          <input type="text" data-field="company">
+        </label>
+        <label>Job title
+          <input type="text" data-field="jobTitle">
+        </label>
+        <label>Start date
+          <input type="date" data-field="startDate">
+        </label>
+        <label>End date
+          <input type="date" data-field="endDate">
+        </label>
+        <label>Responsibilities
+          <textarea data-field="responsibilities"></textarea>
+        </label>
+        <button type="button" class="remove-entry">Remove experience</button>
+      </fieldset>
+    </template>
+    <button id="addExperience" type="button">Add experience</button>
   </section>
 
 
@@ -396,6 +412,36 @@
     skillInput.dispatchEvent(new Event("input", { bubbles: true }));
     skillInput.focus();
   });
+
+  const setupRepeatableEntries = (kind) => {
+    const entries = document.querySelector(`#${kind}Entries`);
+    const template = document.querySelector(`#${kind}Template`);
+    const addButton = document.querySelector(`#add${kind[0].toUpperCase()}${kind.slice(1)}`);
+    let nextIndex = 0;
+
+    const addEntry = () => {
+      const entry = template.content.firstElementChild.cloneNode(true);
+      const index = nextIndex++;
+      entry.querySelector("legend").textContent = `${kind === "education" ? "Education" : "Experience"} ${index + 1}`;
+
+      entry.querySelectorAll("[data-field]").forEach((field) => {
+        const fieldName = field.dataset.field;
+        const fieldId = `${kind}-${index}-${fieldName}`;
+        field.id = fieldId;
+        field.name = `${kind}[${index}][${fieldName}]`;
+        field.closest("label").htmlFor = fieldId;
+      });
+
+      entry.querySelector(".remove-entry").addEventListener("click", () => entry.remove());
+      entries.append(entry);
+    };
+
+    addButton.addEventListener("click", addEntry);
+    addEntry();
+  };
+
+  setupRepeatableEntries("education");
+  setupRepeatableEntries("experience");
 </script>
 </body>
 </html>
