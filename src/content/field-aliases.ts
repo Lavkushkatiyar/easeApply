@@ -1,4 +1,7 @@
 // Keep each alias specific to one profile value. Generic dates need section context.
+
+import { normalizeText, cleanQuery } from "../utils/utils";
+
 export const fieldDefinitions = {
   firstName: [
     "First name",
@@ -95,6 +98,7 @@ export const fieldDefinitions = {
     "Active email address",
     "Enter your email address",
     "What is your personal email?",
+    "How can we contact you over email?",
   ],
   phone: [
     "Phone",
@@ -214,6 +218,20 @@ export const fieldDefinitions = {
     "field of study", "major", "major subject", "major area of study", "discipline",
     "area of study", "specialization", "specialisation", "branch of study", "course of study",
   ],
+  projectTitle: ["project title", "project name", "name of project"],
+  projectDescription: ["project description", "project summary"],
+  projectTechnologies: ["technologies used", "project tech stack"],
+  projectGithub: ["project github url", "repository url"],
+  projectLiveUrl: ["project url", "live demo url"],
+  projectStart: ["project start date"],
+  projectEnd: ["project end date"],
+
+  certificationName: ["certification name", "certificate name"],
+  certificationIssuer: ["issuing organization", "certificate issuer"],
+  certificationIssueDate: ["issue date", "date issued"],
+  certificationExpiryDate: ["expiry date", "expiration date"],
+  certificationCredentialId: ["credential id", "certificate id"],
+  certificationCredentialUrl: ["credential url", "certificate url"],
   company: [
     "company",
     "employer",
@@ -321,6 +339,7 @@ export const fieldDefinitions = {
     "Please provide your GitHub link",
     "What is your GitHub profile URL?",
   ],
+
   portfolio: ["portfolio", "portfolio url", "portfolio link", "portfolio website", "personal portfolio", "online portfolio", "personal website", "website"],
   educationStart: ["education start date", "college start date", "course start date"],
   educationEnd: ["education end date", "college end date", "graduation date", "course end date"],
@@ -358,19 +377,6 @@ export const fieldDefinitions = {
 
 export type FieldKey = keyof typeof fieldDefinitions;
 
-export const normalizeText = (text: string): string =>
-  text.normalize("NFKC")
-    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .toLowerCase()
-    .replace(/\b(linked in|git hub)\b/g, brand => brand.replace(" ", ""))
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
-
-export const cleanQuery = (text: string): string =>
-  normalizeText(text).replace(
-    /^(?:(?:what is|what s) your|(?:please )?(?:enter|provide|type)(?: your)?|your) /,
-    "",
-  );
 
 const lookup = new Map<string, FieldKey>();
 

@@ -1,20 +1,26 @@
 import type { UserProfile } from "../profile/profile.types";
 import type { DetectedField } from "./field-detector";
-import { cleanQuery, matchAlias, normalizeText, type FieldKey } from "./field-aliases";
+import { matchAlias, type FieldKey } from "./field-aliases";
+import {cleanQuery} from "../utils/utils";
+
 
 import { eligibleQuestion, type Predictions } from "./recognition";
 
 import { uniqueSkills } from "../profile/skills";
+import {
+  createRepeatableMappings, getFieldKey, mapRepeatableFields, sectionName, type FieldMapping,
+} from "./repeatable-mapper";
 
 export interface MappedField {
   element: DetectedField["element"];
   value: string | { skills: string[] };
 }
 
-export const createFieldMapping = (profile: UserProfile): Partial<Record<FieldKey, string>> => {
+export const createFieldMapping = (
+  profile: UserProfile,
+  repeatable = createRepeatableMappings(profile),
+): FieldMapping => {
   const { firstName, lastName, links } = profile;
-  const [education] = profile.education;
-  const [experience] = profile.experience;
   const current = profile.experience.find(entry => entry.current);
   return {
     firstName,
@@ -22,16 +28,10 @@ export const createFieldMapping = (profile: UserProfile): Partial<Record<FieldKe
     fullName: firstName.trim() && lastName.trim() ? `${firstName.trim()} ${lastName.trim()}` : "",
     email: profile.email,
     phone: profile.phone,
-    university: education?.institution,
-    degree: education?.degree,
-    fieldOfStudy: education?.fieldOfStudy,
-    educationStart: education?.startDate,
-    educationEnd: education?.endDate,
-    company: experience?.company,
-    jobTitle: experience?.jobTitle,
-    employmentStart: experience?.startDate,
-    employmentEnd: experience?.current ? undefined : experience?.endDate,
-    responsibilities: experience?.responsibilities.join("\n"),
+    ...repeatable.education[0],
+    ...repeatable.experience[0],
+    ...repeatable.projects[0],
+    ...repeatable.certifications[0],
     skills: uniqueSkills(profile.skills).join(", "),
     linkedin: links.linkedin,
     github: links.github,
@@ -46,19 +46,6 @@ export const createFieldMapping = (profile: UserProfile): Partial<Record<FieldKe
     currentCompany: current?.company,
     currentJobTitle: current?.jobTitle,
   };
-};
-
-const sectionName = (element: DetectedField["element"]): string => {
-  const group = element.closest("fieldset, section, [role=group]");
-  const container = group ?? element.closest("form") ?? element.parentElement;
-  if (!container) return "";
-  const title = container.getAttribute("aria-label");
-  if (title) return normalizeText(title);
-  const headings = container.querySelectorAll(":scope > :is(legend,h1,h2,h3,h4,h5,h6)");
-  const preceding = Array.from(headings).filter(heading =>
-    heading.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING,
-  );
-  return normalizeText(preceding.at(-1)?.textContent ?? "");
 };
 
 const labelFor = (field: DetectedField): string => {
@@ -81,40 +68,29 @@ export const unresolvedQuestions = (fields: DetectedField[]): string[] =>
     element.getClientRects().length > 0,
   ).map(labelFor).filter(text => !matchAlias(text) && eligibleQuestion(text));
 
-const resolveKey = (field: DetectedField, predictions: Predictions): FieldKey | undefined => {
-  const text = labelFor(field);
-  if (!text) return undefined;
-  const section = sectionName(field.element);
-
-  const key = matchAlias(text);
-  if (key) return key;
-
-  if (eligibleQuestion(text) && Object.hasOwn(predictions, text)) return predictions[text];
-
-  const date = cleanQuery(text);
-  if (date !== "start date" && date !== "end date") return undefined;
-  if (/^(education|education history|educational qualifications?)$/.test(section)) {
-    return date === "start date" ? "educationStart" : "educationEnd";
-  }
-  if (/^(work experience|professional experience|employment history|experience)$/.test(section)) {
-    return date === "start date" ? "employmentStart" : "employmentEnd";
-  }
-  return undefined;
-};
-
 export const mapFields = (fields: DetectedField[], profile: UserProfile, predictions: Predictions = {}): MappedField[] => {
-  const values = createFieldMapping(profile);
+  const mappings = createRepeatableMappings(profile);
+  const values = createFieldMapping(profile, mappings);
+  const recognize = (label: string): FieldKey | undefined =>
+    eligibleQuestion(label) && Object.hasOwn(predictions, label) ? predictions[label] : undefined;
+  const repeatable = mapRepeatableFields(fields, mappings, labelFor, recognize);
   const skills = uniqueSkills(profile.skills);
   const mapped: MappedField[] = [];
   for (const field of fields) {
-    const key = resolveKey(field, predictions);
+    if (repeatable.has(field)) {
+      const value = repeatable.get(field);
+      if (value?.trim() && field.type !== "number") mapped.push({ element: field.element, value });
+      continue;
+    }
+    const label = labelFor(field);
+    const key = getFieldKey(label, undefined, recognize);
     if (key === "skills" && (field.isCombobox || field.element instanceof HTMLSelectElement)) {
       if (skills.length) mapped.push({ element: field.element, value: { skills } });
       continue;
     }
     if (field.type === "number" && key !== "yearsOfExperience") continue;
     const value = key && values[key];
-    if (key === "skills" && cleanQuery(labelFor(field)) === "add a skill" && skills.length > 1) continue;
+    if (key === "skills" && cleanQuery(label) === "add a skill" && skills.length > 1) continue;
     if (value?.trim()) mapped.push({ element: field.element, value });
   }
   return mapped;

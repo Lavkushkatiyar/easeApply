@@ -1,0 +1,164 @@
+import type {
+    CertificationEntry, EducationEntry, ExperienceEntry, ProjectEntry, UserProfile,
+} from "../profile/profile.types";
+
+import type { DetectedField } from "./field-detector";
+import {matchAlias, type FieldKey,} from "./field-aliases";
+
+import { normalizeText, cleanQuery } from "../utils/utils";
+export type FieldMapping = Partial<Record<FieldKey, string>>;
+
+export type SectionType =
+    | "education"
+    | "experience"
+    | "projects"
+    | "certifications";
+
+export type FieldRecognizer = (label: string) => FieldKey | undefined;
+
+const sectionAliases: Record<
+    SectionType,
+    Record<string, FieldKey>
+> = {
+    education: {
+        "start date": "educationStart",
+        "end date": "educationEnd",
+        "name": "university",
+    },
+
+    experience: {
+        "start date": "employmentStart",
+        "end date": "employmentEnd",
+        "title": "jobTitle",
+        "description": "responsibilities",
+    },
+
+    projects: {
+        "name": "projectTitle",
+        "title": "projectTitle",
+        "description": "projectDescription",
+        "start date": "projectStart",
+        "end date": "projectEnd",
+        "technologies": "projectTechnologies",
+        "github": "projectGithub",
+        "url": "projectLiveUrl",
+    },
+
+    certifications: {
+        "name": "certificationName",
+        "title": "certificationName",
+        "issuer": "certificationIssuer",
+        "issue date": "certificationIssueDate",
+        "expiry date": "certificationExpiryDate",
+    },
+};
+
+export const createEducationMapping = (entry: EducationEntry): FieldMapping => ({
+    university: entry.institution,
+    degree: entry.degree,
+    fieldOfStudy: entry.fieldOfStudy,
+    educationStart: entry.startDate,
+    educationEnd: entry.endDate,
+});
+
+export const createExperienceMapping = (entry: ExperienceEntry): FieldMapping => ({
+    company: entry.company,
+    jobTitle: entry.jobTitle,
+    employmentStart: entry.startDate,
+    employmentEnd: entry.current ? undefined : entry.endDate,
+    responsibilities: entry.responsibilities.join("\n"),
+});
+
+export const createProjectMapping = (entry: ProjectEntry): FieldMapping => ({
+    projectTitle: entry.title,
+    projectDescription: entry.description,
+    projectTechnologies: entry.technologies.join(", "),
+    projectGithub: entry.githubUrl,
+    projectLiveUrl: entry.liveUrl,
+    projectStart: entry.startDate,
+    projectEnd: entry.endDate,
+});
+
+export const createCertificationMapping = (entry: CertificationEntry): FieldMapping => ({
+    certificationName: entry.name,
+    certificationIssuer: entry.issuer,
+    certificationIssueDate: entry.issueDate,
+    certificationExpiryDate: entry.expiryDate,
+    certificationCredentialId: entry.credentialId,
+    certificationCredentialUrl: entry.credentialUrl,
+});
+
+export const createRepeatableMappings = (profile: UserProfile): Record<SectionType, FieldMapping[]> => ({
+    education: profile.education.map(createEducationMapping),
+    experience: profile.experience.map(createExperienceMapping),
+    projects: profile.projects.map(createProjectMapping),
+    certifications: profile.certifications.map(createCertificationMapping),
+});
+
+const sectionContainer = (element: DetectedField["element"]): Element | null => {
+    return element.closest("fieldset, section, [role=group]") ??
+        element.closest("form") ?? element.parentElement;
+}
+
+export function sectionName(element: DetectedField["element"]): string {
+    const container = sectionContainer(element);
+    if (!container) return "";
+    const title = container.getAttribute("aria-label");
+    if (title) return normalizeText(title);
+    const headings = container.querySelectorAll(":scope > :is(legend,h1,h2,h3,h4,h5,h6)");
+    const preceding = Array.from(headings).filter(heading =>
+        heading.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    return normalizeText(preceding.at(-1)?.textContent ?? "");
+}
+
+const getSectionType = (element: DetectedField["element"]): SectionType | undefined => {
+    const name = sectionName(element).replace(/ \d+$/, "");
+    if (/^(education|education history|educational qualifications?)$/.test(name)) return "education";
+    if (/^(work experience|professional experience|employment history|experience)$/.test(name)) return "experience";
+    if (/^(projects?|personal projects?|professional projects?)$/.test(name)) return "projects";
+    if (/^(certifications?|licenses and certifications?)$/.test(name)) return "certifications";
+}
+
+export const getFieldKey = (
+    label: string,
+    section?: SectionType,
+    recognize?: FieldRecognizer,
+): FieldKey | undefined => {
+    if (!label) return undefined;
+    const query = cleanQuery(label);
+    const aliases = section && sectionAliases[section];
+    if (aliases && Object.hasOwn(aliases, query)) return aliases[query];
+    return matchAlias(label) ?? recognize?.(label);
+}
+
+export const mapRepeatableFields = (
+    fields: DetectedField[],
+    mappings: Record<SectionType, FieldMapping[]>,
+    labelFor: (field: DetectedField) => string,
+    recognize: FieldRecognizer,
+): Map<DetectedField, string | undefined> => {
+    const values = new Map<DetectedField, string | undefined>();
+    const forms = new Map<Element | Document, Map<SectionType, Map<Element, number>>>();
+
+    for (const field of fields) {
+        const section = getSectionType(field.element);
+        const container = sectionContainer(field.element);
+        if (!section || !container) continue;
+
+        const entries = mappings[section];
+        const key = getFieldKey(labelFor(field), section, recognize);
+        if (!key || !entries.length || !Object.hasOwn(entries[0], key)) continue;
+
+        const form = field.element.closest("form") ?? field.element.ownerDocument;
+        const formSections = forms.get(form) ?? new Map<SectionType, Map<Element, number>>();
+        forms.set(form, formSections);
+        const groups = formSections.get(section) ?? new Map<Element, number>();
+        formSections.set(section, groups);
+        const index = groups.get(container) ?? groups.size;
+        groups.set(container, index);
+        values.set(field, entries[index]?.[key]);
+    }
+
+    return values;
+}

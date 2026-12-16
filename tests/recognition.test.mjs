@@ -9,6 +9,12 @@ test("every registered alias resolves to its own key", () => {
   }
 });
 
+test("project title labels resolve to the project title field", () => {
+  for (const label of ["Project title", "Project name", "Name of project"]) {
+    assert.equal(matchAlias(label), "projectTitle");
+  }
+});
+
 test("exact matches avoid model initialization", async () => {
   const labels = ["givenName", "Family_Name*", "LinkedIn URL", "Type of degree"];
   const result = await recognize(labels, () => assert.fail("Unexpected model call"));
