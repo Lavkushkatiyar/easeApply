@@ -26,7 +26,7 @@ declare global {
 }
 
 interface ExtensionMessage {
-  type: "DETECT_FIELDS" | "GET_QUESTIONS" | "REVIEW_FIELDS" | "AUTOFILL_FIELDS";
+  type: "DETECT_FIELDS" | "GET_QUESTIONS" | "REVIEW_FIELDS" | "AUTOFILL_FIELDS" | "FOCUS_REMAINING";
   predictions?: Predictions;
 }
 
@@ -40,6 +40,7 @@ interface ExtensionResponse {
   application?: ApplicationDetails;
   fields?: FieldReview[];
   filledCount?: number;
+  focused?: boolean;
   questions?: string[];
   error?: string;
 }
@@ -76,15 +77,20 @@ const mapAnswers = async (
   return [...profileMapped, ...factMapped];
 };
 
+const filledComboboxes = new WeakSet<DetectedField["element"]>();
+let lastReviewedField: DetectedField["element"] | undefined;
+
+const isFilled = (element: DetectedField["element"]): boolean =>
+  filledComboboxes.has(element) || hasFieldValue(element);
+
 const summarizeFields = (
   fields: DetectedField[],
   mappedFields: MappedField[],
-  justFilled?: Set<DetectedField["element"]>,
 ): FieldReview[] => {
   const recognized = new Set(mappedFields.map(({ element }) => element));
   return fields.map(({ element }) => ({
     recognized: recognized.has(element),
-    filled: Boolean(justFilled?.has(element)) || hasFieldValue(element),
+    filled: isFilled(element),
   }));
 };
 
@@ -93,6 +99,27 @@ const handleFieldReview = async (predictions?: Predictions): Promise<ExtensionRe
   const profile = await getProfile();
   const mappedFields = await mapAnswers(fields, profile, predictions);
   return { fields: summarizeFields(fields, mappedFields) };
+};
+
+const focusRemaining = async (predictions?: Predictions): Promise<ExtensionResponse> => {
+  const fields = detectApplicationFields();
+  const active = lastReviewedField ?? document.activeElement;
+  const previousIndex = fields.findIndex(({ element }) => element === active);
+  const ordered = [...fields.slice(previousIndex + 1), ...fields.slice(0, previousIndex + 1)];
+  lastReviewedField = undefined;
+
+  for (const { element } of ordered) {
+    if (isFilled(element)) continue;
+    element.focus({ preventScroll: true });
+    if (document.activeElement !== element) continue;
+    element.scrollIntoView({ block: "center" });
+    lastReviewedField = element;
+    break;
+  }
+
+  const profile = await getProfile();
+  const mappedFields = await mapAnswers(fields, profile, predictions);
+  return { fields: summarizeFields(fields, mappedFields), focused: Boolean(lastReviewedField) };
 };
 
 const handleAutofill = async (
@@ -106,8 +133,11 @@ const handleAutofill = async (
   await prepareRepeatableSections(createRepeatableMappings(profile));
   const fields = detectApplicationFields();
   const mappedFields = await mapAnswers(fields, profile, predictions);
-  const justFilled = new Set<DetectedField["element"]>();
-  const filledCount = await autofillFields(mappedFields, element => justFilled.add(element));
+  lastReviewedField = undefined;
+  const comboboxes = new Set(fields.filter(field => field.isCombobox).map(field => field.element));
+  const filledCount = await autofillFields(mappedFields, element => {
+    if (comboboxes.has(element) && !hasFieldValue(element)) filledComboboxes.add(element);
+  });
 
   const unresolvedFields = getUnresolvedFields(
     fields,
@@ -124,7 +154,7 @@ const handleAutofill = async (
   return {
     detectedCount: fields.length,
     filledCount,
-    fields: summarizeFields(fields, mappedFields, justFilled),
+    fields: summarizeFields(fields, mappedFields),
   };
 };
 
@@ -156,6 +186,13 @@ const handleMessage = (
     void handleFieldReview(message.predictions)
       .then(sendResponse)
       .catch(() => sendResponse({ error: "Field scan failed" }));
+    return true;
+  }
+
+  if (message.type === "FOCUS_REMAINING") {
+    void focusRemaining(message.predictions)
+      .then(sendResponse)
+      .catch(() => sendResponse({ error: "Could not focus a remaining field" }));
     return true;
   }
 
