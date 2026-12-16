@@ -126,6 +126,19 @@
   </section>
 
   <section>
+    <h2>Resume upload</h2>
+    <p>Choose a resume file to test the upload field.</p>
+    <label for="resume">Resume (PDF, DOC, or DOCX)</label>
+    <input
+      id="resume"
+      name="resume"
+      type="file"
+      accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    >
+    <p id="resumeFileName" role="status" aria-live="polite">No file selected.</p>
+  </section>
+
+  <section>
     <h2>Education</h2>
     <p>Add one or more educational qualifications.</p>
     <div id="educationEntries" class="repeatable-entries"></div>
@@ -435,6 +448,12 @@
     skillInput.value = "";
     skillInput.dispatchEvent(new Event("input", { bubbles: true }));
     skillInput.focus();
+  });
+
+  const resumeInput = document.querySelector("#resume");
+  const resumeFileName = document.querySelector("#resumeFileName");
+  resumeInput.addEventListener("change", () => {
+    resumeFileName.textContent = resumeInput.files[0]?.name ?? "No file selected.";
   });
 
   const setupRepeatableEntries = (kind) => {
