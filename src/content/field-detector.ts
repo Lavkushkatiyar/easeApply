@@ -1,7 +1,6 @@
 import { isCombobox } from "./combobox";
 
 type FormElement = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | HTMLButtonElement;
-
 export interface DetectedField {
   element: FormElement;
   tagName: string;
@@ -17,6 +16,7 @@ export interface DetectedField {
   }[];
   required: boolean;
 }
+
 
 const generateFieldId = (
   element: FormElement,
@@ -58,6 +58,11 @@ const generateFieldId = (
   return field;
 };
 
-export const detectFormFields = (): DetectedField[] =>
-  Array.from(document.querySelectorAll<FormElement>('input, textarea, select, button[role="combobox"]'))
-    .map(generateFieldId);
+export const detectFormFields = (
+  root: ParentNode = document,
+): DetectedField[] =>
+  Array.from(
+    root.querySelectorAll<FormElement>(
+      'input, textarea, select, button[role="combobox"]',
+    ),
+  ).map(generateFieldId);
