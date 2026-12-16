@@ -7,7 +7,9 @@ npm ci
 npm run hooks:install
 ```
 
-The install command configures the tracked pre-commit hook for this clone. The hook checks staged whitespace, then runs lint, type checking, and the unit tests against your working tree. Run `npm run check` to run the same code checks manually.
+The install command configures the tracked pre-commit hook for this clone. The hook applies Oxlint's automatic fixes to staged JavaScript and TypeScript files and stages the fixes for you. It then checks staged whitespace and runs type checking and unit tests. Fix any lint errors that Oxlint reports as requiring manual changes.
+
+Run `npm run lint:fix` to apply fixes across the project or `npm run check` to run the full checks without editing files.
 
 GitHub Actions runs on pushes and pull requests. It installs locked dependencies, runs `npm run check`, and bundles the extension with `npm run build:bundle`.
 
