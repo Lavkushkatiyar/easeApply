@@ -4,6 +4,9 @@ import { predictQuestions } from "./embeddings";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FactSuggestions } from "../components/FactSuggestions";
 import { getProfile } from "../storage/profile-storage";
+import type { ApplicationDetails } from "../content/application-details";
+import { ApplicationPanel } from "./ApplicationPanel";
+import { PanelShell } from "./PanelShell";
 import { IdlePanel, type ProfileStatus, type ScanStatus } from "./IdlePanel";
 
 const getActiveTab = async () => {
@@ -26,7 +29,8 @@ export default function Popup() {
   const [detectedCount, setDetectedCount] = useState(0);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const [filledCount, setFilledCount] = useState(0);
+  const [filledCount, setFilledCount] = useState<number | null>(null);
+  const [application, setApplication] = useState<ApplicationDetails>();
 
   const [scanStatus, setScanStatus] = useState<ScanStatus>("scanning");
   const [profileStatus, setProfileStatus] = useState<ProfileStatus>("Checking…");
@@ -36,7 +40,8 @@ export default function Popup() {
     const request = ++scanRequest.current;
     setScanStatus("scanning");
     setNotice("");
-    setFilledCount(0);
+    setFilledCount(null);
+    setApplication(undefined);
 
     try {
       const tab = await getActiveTab();
@@ -57,6 +62,7 @@ export default function Popup() {
       }
       setTabId(tab.id);
       setDetectedCount(response.detectedCount);
+      setApplication(response.application);
       setScanStatus("ready");
     } catch {
       if (request === scanRequest.current) setScanStatus("unavailable");
@@ -130,7 +136,7 @@ export default function Popup() {
       const activeTab = await getActiveTab();
       if (request !== scanRequest.current) return;
       if (activeTab?.id !== tabId) {
-        setNotice("Tab changed. Click Autofill again.");
+        setNotice("Tab changed. Return to the application and try again.");
         return;
       }
       const response = await chrome.tabs.sendMessage(
@@ -150,71 +156,26 @@ export default function Popup() {
     }
   };
 
-  if (scanStatus !== "ready" || detectedCount === 0) {
-    return (
-      <IdlePanel
-        scanStatus={scanStatus}
-        profileStatus={profileStatus}
-        onScan={() => { void scanActiveTab(); }}
-      />
-    );
-  }
-
   return (
-    <main className="flex min-h-screen w-full flex-col bg-[#FAF9F6] p-6 text-[#252923]">
-      <header className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">
-          Apply<span className="text-[#286747]">Ease</span>
-        </h1>
-
-        <a
-          href="../profile/index.html"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-xs font-medium text-[#286747] hover:underline"
+    <PanelShell>
+      {scanStatus !== "ready" || detectedCount === 0 ? (
+        <IdlePanel
+          scanStatus={scanStatus}
+          profileStatus={profileStatus}
+          onScan={() => { void scanActiveTab(); }}
+        />
+      ) : (
+        <ApplicationPanel
+          application={application}
+          detectedCount={detectedCount}
+          filledCount={filledCount}
+          busy={busy}
+          notice={notice}
+          onStart={() => { void handleAutofill(); }}
         >
-          Manage profile
-        </a>
-      </header>
-
-      <section className="mt-6">
-        <div className="flex items-center justify-between text-sm">
-          <p>Fields detected</p>
-          <span className="font-semibold">{detectedCount}</span>
-        </div>
-
-        <div className="mt-4 grid grid-cols-10 gap-2">
-          {Array.from({ length: detectedCount }, (_, index) => {
-            const isFilled = index < filledCount;
-
-            return (
-              <div
-                key={index}
-                className={`flex size-5 items-center justify-center rounded border text-xs ${isFilled
-                  ? "border-[#286747] bg-[#286747] text-white"
-                  : "border-gray-300 bg-white"
-                  }`}
-              >
-                {isFilled && "✓"}
-              </div>
-            );
-          })}
-        </div>
-
-        <p className="mt-4 text-sm text-gray-600">
-          {filledCount} / {detectedCount} fields filled
-        </p>
-      </section>
-
-      {notice && <p role="status">{notice}</p>}
-      <button
-        disabled={busy}
-        onClick={handleAutofill}
-        className="mt-6 w-full rounded-md bg-[#286747] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1F5138]"
-      >
-        {busy ? "Filling…" : "Autofill"}
-      </button>
-      {tabId !== null && <FactSuggestions activeTabId={tabId} />}
-    </main>
+          {tabId !== null && <FactSuggestions activeTabId={tabId} />}
+        </ApplicationPanel>
+      )}
+    </PanelShell>
   );
 }
