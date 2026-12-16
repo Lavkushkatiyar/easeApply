@@ -6,6 +6,22 @@ export interface FactSuggestion {
     answer: FactAnswer;
 }
 
+const controlsListbox = (
+    field: DetectedField,
+    listbox: Element,
+): boolean => {
+    const { element } = field;
+    const combobox = element.closest('[role="combobox"]');
+
+    const controls =
+        element.getAttribute("aria-controls") ??
+        combobox?.getAttribute("aria-controls") ??
+        "";
+
+    return Boolean(
+        listbox.id && controls.split(/\s+/).includes(listbox.id),
+    );
+};
 const BLOCKED_QUESTIONS =
     /\b(password|passcode|otp|pin|aadhaar|passport|bank account|cvv)\b/i;
 
@@ -60,6 +76,74 @@ const getSelectedChoices = (
                 choice.checked,
         )
         .map(getChoiceLabel);
+};
+
+
+
+const registerComboboxCapture = (
+    fields: DetectedField[],
+    onSuggestion: (suggestion: FactSuggestion) => void,
+    signal: AbortSignal,
+): void => {
+    const comboboxes = fields.filter(
+        (field) => field.isCombobox,
+    );
+
+    document.addEventListener("click", (event) => {
+        if (
+            !event.isTrusted ||
+            !(event.target instanceof Element)
+        ) {
+            return;
+        }
+
+        const option = event.target.closest('[role="option"]');
+        const listbox = option?.closest('[role="listbox"]');
+
+        if (!option || !listbox) {
+            return;
+        }
+
+        if (option.getAttribute("aria-disabled") === "true") {
+            return;
+        }
+
+        const field = comboboxes.find(
+            (field) => controlsListbox(field, listbox),
+        );
+
+        if (!field) {
+            return;
+        }
+
+        const question = getFactQuestion(field);
+
+        if (!question || BLOCKED_QUESTIONS.test(question)) {
+            return;
+        }
+
+        const optionText = option.textContent?.trim() ?? "";
+
+        const isMultiple =
+            listbox.getAttribute("aria-multiselectable") === "true";
+
+        setTimeout(() => {
+            if (signal.aborted) {
+                return;
+            }
+
+            const answer = isMultiple
+                ? Array.from(
+                    listbox.querySelectorAll(
+                        '[role="option"][aria-selected="true"]',
+                    ),
+                ).map((element) => element.textContent?.trim() ?? "")
+                    .filter(Boolean)
+                : optionText;
+
+            onSuggestion({ question, answer });
+        }, 0);
+    }, { capture: true, signal });
 };
 
 export const getFactQuestion = (
@@ -125,6 +209,11 @@ export const startFactCapture = (
     stopFactCapture();
 
     captureController = new AbortController();
+    registerComboboxCapture(
+        unresolvedFields,
+        onSuggestion,
+        captureController.signal,
+    );
 
     const fields = new Map<EventTarget, DetectedField>(
         unresolvedFields.map((field) => [field.element, field]),
@@ -139,7 +228,7 @@ export const startFactCapture = (
 
             const field = fields.get(event.target);
 
-            if (!field) {
+            if (!field || field.isCombobox) {
                 return;
             }
 
