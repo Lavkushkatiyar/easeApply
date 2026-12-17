@@ -336,16 +336,11 @@
 
 @media (min-width: 960px) {
   .profile-layout {
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
     gap: 22px;
   }
 
-  .profile-form {
-    grid-area: 1 / 1;
-  }
-
   .profile-sidebar {
-    grid-area: 1 / 2;
     position: sticky;
     top: 12px;
     max-height: calc(100dvh - 24px);
