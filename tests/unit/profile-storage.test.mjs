@@ -32,7 +32,10 @@ test("loads legacy single-entry profiles and supplies missing defaults", async c
 
   const profile = await getProfile();
   assert.equal(profile.firstName, "Sam");
-  assert.deepEqual(profile.education, [{ institution: "College" }]);
+  assert.deepEqual(profile.education, [{
+    ...createEducationEntry(),
+    institution: "College",
+  }]);
   assert.deepEqual(profile.experience, [{
     ...createExperienceEntry(), company: "Studio", responsibilities: ["Design"],
   }]);

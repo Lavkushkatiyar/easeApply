@@ -63,6 +63,8 @@ export const createEducationMapping = (entry: EducationEntry): FieldMapping => (
     fieldOfStudy: entry.fieldOfStudy,
     educationStart: entry.startDate,
     educationEnd: entry.endDate,
+    cgpa: entry.cgpa,
+    courseDuration: entry.courseDuration,
 });
 
 export const createExperienceMapping = (entry: ExperienceEntry): FieldMapping => ({

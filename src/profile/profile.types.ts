@@ -4,6 +4,8 @@ export interface EducationEntry {
   startDate: string;
   endDate: string;
   fieldOfStudy: string;
+  cgpa: string;
+  courseDuration: string;
 }
 
 export interface ProjectEntry {
@@ -65,6 +67,8 @@ export const createEducationEntry = (): EducationEntry => ({
   startDate: "",
   endDate: "",
   fieldOfStudy: "",
+  cgpa: "",
+  courseDuration: "",
 });
 
 export const createExperienceEntry = (): ExperienceEntry => ({

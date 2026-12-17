@@ -10,6 +10,10 @@ interface InputProps {
   placeholder?: string;
   error?: string;
   required?: boolean;
+  min?: string;
+  max?: string;
+  step?: string | number;
+  list?: string;
 }
 
 export const Input = ({
@@ -22,6 +26,10 @@ export const Input = ({
   placeholder = "",
   error,
   required = false,
+  min,
+  max,
+  step,
+  list,
 }: InputProps) => {
   return (
     <div className="w-full">
@@ -41,6 +49,10 @@ export const Input = ({
         onKeyDown={onKeyDown}
         placeholder={placeholder}
         required={required}
+        min={min}
+        max={max}
+        step={step}
+        list={list}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${id}-error` : undefined}
         className="w-full rounded-lg border border-[#E8E6DE] bg-white px-3 py-2.5 text-sm text-[#252923] outline-none transition placeholder:text-[#777C74] focus:border-[#286747] focus:ring-2 focus:ring-[#286747]/10"

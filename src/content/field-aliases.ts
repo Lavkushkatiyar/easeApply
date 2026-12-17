@@ -215,6 +215,8 @@ export const fieldDefinitions = {
     "What degree are you pursuing?",
     "What degree did you obtain?",
   ],
+  cgpa: ["CGPA", "GPA", "grade point average", "cumulative GPA", "cumulative grade point average"],
+  courseDuration: ["course duration", "program duration", "programme duration", "duration of course"],
   fieldOfStudy: [
     "field of study", "major", "major subject", "major area of study", "discipline",
     "area of study", "specialization", "specialisation", "branch of study", "course of study",

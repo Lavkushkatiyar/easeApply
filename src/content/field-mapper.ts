@@ -88,7 +88,10 @@ export const mapFields = (fields: DetectedField[], profile: UserProfile, predict
   for (const field of fields) {
     if (repeatable.has(field)) {
       const value = repeatable.get(field);
-      if (value?.trim() && field.type !== "number") mapped.push({ element: field.element, value });
+      const key = getFieldKey(labelFor(field), getSectionType(field.element), recognize);
+      if (value?.trim() && (
+        field.type !== "number" || key === "cgpa" || key === "courseDuration"
+      )) mapped.push({ element: field.element, value });
       continue;
     }
     if (getSectionType(field.element)) {
@@ -109,7 +112,7 @@ export const mapFields = (fields: DetectedField[], profile: UserProfile, predict
       if (skills.length) mapped.push({ element: field.element, value: { skills } });
       continue;
     }
-    if (field.type === "number" && key !== "yearsOfExperience") continue;
+    if (field.type === "number" && !["yearsOfExperience", "cgpa", "courseDuration"].includes(key ?? "")) continue;
     const value = key && values[key];
     if (key === "skills" && cleanQuery(label) === "add a skill" && skills.length > 1) continue;
     if (value?.trim()) mapped.push({ element: field.element, value });
