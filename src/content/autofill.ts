@@ -10,7 +10,7 @@ const isVisible = (element: FormElement): boolean =>
 const isChoiceInput = (element: HTMLInputElement): boolean =>
   ["radio", "checkbox"].includes(element.type);
 
-const hasValue = (element: FormElement): boolean => {
+export const hasFieldValue = (element: FormElement): boolean => {
   if (element instanceof HTMLSelectElement && element.multiple) {
     return Array.from(element.selectedOptions).some(option => option.value !== "");
   }
@@ -167,7 +167,7 @@ const fillField = async (field: MappedField): Promise<boolean> => {
       await fillSkillControl(element, value.skills);
   }
 
-  if (hasValue(element)) return false;
+  if (hasFieldValue(element)) return false;
 
   if (isCombobox(element)) return fillCombobox(element, value);
 
@@ -187,12 +187,14 @@ const fillField = async (field: MappedField): Promise<boolean> => {
 };
 export const autofillFields = async (
   fields: MappedField[],
+  onFilled?: (element: FormElement) => void,
 ): Promise<number> => {
   let filledCount = 0;
 
   for (const field of fields) {
     if (await fillField(field)) {
       filledCount++;
+      onFilled?.(field.element);
     }
   }
 

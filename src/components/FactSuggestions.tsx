@@ -11,9 +11,10 @@ import {
 
 interface Props {
     activeTabId: number;
+    onSaved: () => void;
 }
 
-export const FactSuggestions = ({ activeTabId }: Props) => {
+export const FactSuggestions = ({ activeTabId, onSaved }: Props) => {
     const [suggestions, setSuggestions] = useState<FactSuggestion[]>([]);
     const [facts, setFacts] = useState<FactDictionary>({});
     const [saving, setSaving] = useState(false);
@@ -83,6 +84,7 @@ export const FactSuggestions = ({ activeTabId }: Props) => {
             await saveFact(suggestion.question, suggestion.answer);
             setFacts(await getFacts());
             dismiss(suggestion.question);
+            onSaved();
         } catch {
             setError("Unable to save the answer.");
         } finally {
@@ -97,32 +99,37 @@ export const FactSuggestions = ({ activeTabId }: Props) => {
 
     return (
         <section>
-            {error && <p>{error}</p>}
+            {error && <p className="application-notice" role="status">{error}</p>}
 
             {pending.map((suggestion) => (
-                <article key={normalizeQuestion(suggestion.question)}>
-                    <p>Remember this answer?</p>
-
-                    <strong>{suggestion.question}</strong>
-
-                    <p>
+                <article className="panel-card suggestion-card" key={normalizeQuestion(suggestion.question)}>
+                    <div>
+                        <h2>Remember this answer?</h2>
+                        <p className="suggestion-question">{suggestion.question}</p>
+                    </div>
+                    <p className="suggestion-answer">
                         {Array.isArray(suggestion.answer)
                             ? suggestion.answer.join(", ")
                             : suggestion.answer}
                     </p>
-
-                    <button
-                        disabled={saving}
-                        onClick={() => void approve(suggestion)}
-                    >
-                        Save
-                    </button>
-
-                    <button
-                        onClick={() => dismiss(suggestion.question)}
-                    >
-                        Dismiss
-                    </button>
+                    <div className="suggestion-actions">
+                        <button
+                            className="panel-button"
+                            type="button"
+                            disabled={saving}
+                            onClick={() => void approve(suggestion)}
+                        >
+                            {saving ? "Saving…" : "Save Answer"}
+                        </button>
+                        <button
+                            className="panel-button suggestion-dismiss"
+                            type="button"
+                            disabled={saving}
+                            onClick={() => dismiss(suggestion.question)}
+                        >
+                            Dismiss
+                        </button>
+                    </div>
                 </article>
             ))}
         </section>

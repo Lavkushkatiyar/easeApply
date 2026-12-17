@@ -81,8 +81,9 @@ const acceptsFile = (
 
 export const attachResume = (
     payload: ResumePayload,
+    fields?: DetectedField[],
 ): ResumeUploadResult => {
-    const inputs = detectResumeInputs();
+    const inputs = detectResumeInputs(fields);
 
     if (inputs.length !== 1) {
         return {
