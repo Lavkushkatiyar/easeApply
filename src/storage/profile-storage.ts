@@ -26,16 +26,19 @@ export async function saveProfile(profile: UserProfile): Promise<void> {
     experience: sortByLatest(profile.experience),
     skills: skills,
   };
+  if (!globalThis.chrome?.storage?.local) {
+    localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(orderedProfile));
+    return;
+  }
   await chrome.storage.local.set({
     [PROFILE_STORAGE_KEY]: orderedProfile,
   });
 }
 
 export async function getProfile(): Promise<UserProfile | null> {
-  const result = await chrome.storage.local.get(PROFILE_STORAGE_KEY);
-
-  const storedProfile = result[PROFILE_STORAGE_KEY] as
-    StoredProfile | undefined;
+  const storedProfile: StoredProfile | undefined = globalThis.chrome?.storage?.local
+    ? (await chrome.storage.local.get(PROFILE_STORAGE_KEY))[PROFILE_STORAGE_KEY] as StoredProfile | undefined
+    : JSON.parse(localStorage.getItem(PROFILE_STORAGE_KEY) ?? "null");
 
   if (!storedProfile) {
     return null;
@@ -69,5 +72,6 @@ export async function getProfile(): Promise<UserProfile | null> {
 }
 
 export const deleteProfile = async (): Promise<void> => {
+  if (!globalThis.chrome?.storage?.local) return localStorage.removeItem(PROFILE_STORAGE_KEY);
   await chrome.storage.local.remove(PROFILE_STORAGE_KEY);
 };

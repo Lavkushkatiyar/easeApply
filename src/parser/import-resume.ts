@@ -18,11 +18,5 @@ export async function parseSavedResume(): Promise<ResumeResult> {
     if (!text) {
         throw new Error("No readable text found in the resume.");
     }
-    console.log(
-        text
-            .split("\n")
-            .map((line, index) => `${index + 1}: ${line}`)
-            .join("\n"),
-    );
     return parseResumeText(text);
 }

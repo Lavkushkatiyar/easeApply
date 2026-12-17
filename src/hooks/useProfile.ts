@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { importResume } from "../profile/importResume";
+import type { ResumeResult } from "../parser/resume-parser";
+import { useCallback, useEffect, useState } from "react";
 import { createEmptyProfile, type UserProfile } from "../profile/profile.types";
 import {
   getProfile,
@@ -12,22 +14,32 @@ export const useProfile = () => {
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState("");
 
+  const [hasSavedProfile, setHasSavedProfile] = useState(false);
+
+  const fillFromResume = useCallback((result: ResumeResult) => {
+    setProfile(previous => importResume(previous, result));
+    setSuccessMessage("");
+  }, []);
+
   useEffect(() => {
+    let active = true;
     const loadProfile = async (): Promise<void> => {
       try {
         const savedProfile = await getProfile();
 
-        if (savedProfile !== null) {
+        if (active && savedProfile !== null) {
+          setHasSavedProfile(true);
           setProfile(savedProfile);
         }
       } catch (error) {
         console.error("Profile loading failed:", error);
         setError("Unable to load your profile.");
       } finally {
-        setIsLoading(false);
+        if (active) setIsLoading(false);
       }
     };
     void loadProfile();
+    return () => { active = false; };
   }, []);
 
   const saveProfile = async (): Promise<void> => {
@@ -50,6 +62,7 @@ export const useProfile = () => {
     field: K,
     value: UserProfile[K],
   ): void {
+    setSuccessMessage("");
     setProfile((previousProfile) => ({
       ...previousProfile,
       [field]: value,
@@ -60,6 +73,7 @@ export const useProfile = () => {
     field: K,
     value: UserProfile["links"][K],
   ): void {
+    setSuccessMessage("");
     setProfile((previousProfile) => ({
       ...previousProfile,
       links: {
@@ -71,6 +85,8 @@ export const useProfile = () => {
 
   return {
     profile,
+    hasSavedProfile,
+    fillFromResume,
     isLoading,
     isSaving,
     error,

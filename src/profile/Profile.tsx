@@ -8,6 +8,7 @@ import { ProfessionalExperience } from "./components/ProfessionalExperience";
 import { ResumeUpload } from "./components/ResumeUpload";
 import { SkillsInformation } from "./components/SkillsInformation";
 import { SocialLinks } from "./components/SocialLinks";
+import { SavedFacts } from "./components/SavedFacts";
 import "./profile.css";
 
 const sections = [
@@ -17,11 +18,14 @@ const sections = [
   { id: "experience", title: "Professional experience" },
   { id: "skills", title: "Skills" },
   { id: "links", title: "Social links" },
+  { id: "facts", title: "Saved facts" },
 ];
 
 export const Profile = () => {
   const {
     profile,
+    fillFromResume,
+    hasSavedProfile,
     isLoading,
     isSaving,
     error,
@@ -55,22 +59,15 @@ export const Profile = () => {
       <main className="profile-container profile-main">
         <div className="profile-intro">
           <h1>Your profile</h1>
-          <p>Manage the details ApplyEase uses to fill job applications.</p>
+          <p>Upload a PDF to fill your details, then review and save your profile.</p>
         </div>
 
+        <nav className="profile-navigation" aria-label="Profile sections">
+          {sections.map(({ id, title }) => <a key={id} href={`#${id}`}>{title}</a>)}
+        </nav>
         <div className="profile-layout">
           <aside className="profile-sidebar" aria-label="CV and profile navigation">
-            <ResumeUpload />
-            {!isLoading && (
-              <nav className="profile-card profile-navigation" aria-label="Profile sections">
-                <h2>On this page</h2>
-                <ul>
-                  {sections.map(({ id, title }) => (
-                    <li key={id}><a href={`#${id}`}>{title}</a></li>
-                  ))}
-                </ul>
-              </nav>
-            )}
+            {!isLoading && <ResumeUpload onImport={fillFromResume} autoFillSaved={!hasSavedProfile} />}
           </aside>
 
           {isLoading ? (
@@ -112,6 +109,7 @@ export const Profile = () => {
               <div id="links" className="profile-card">
                 <SocialLinks links={profile.links} onFieldChange={updateLinksField} />
               </div>
+              <SavedFacts />
 
               <div className="profile-save-bar">
                 <div>

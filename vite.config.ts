@@ -20,6 +20,7 @@ export default defineConfig({
 
     rollupOptions: {
       input: {
+        home: resolve(__dirname, "src/index.html"),
         popup: resolve(__dirname, "src/popup/index.html"),
         profile: resolve(__dirname, "src/profile/index.html"),
       },
