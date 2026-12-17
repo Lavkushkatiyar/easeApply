@@ -3,7 +3,7 @@ import { recognize, type Predictions } from "../content/recognition";
 import { predictQuestions } from "./embeddings";
 import { useEffect, useState } from "react";
 import { FactSuggestions } from "../components/FactSuggestions";
-
+import { uploadSavedResume, getResumePayload } from "./resume-client";
 const getActiveTab = async () => {
   const [tab] = await chrome.tabs.query({
     active: true,
@@ -69,9 +69,13 @@ export default function Popup() {
         setNotice("Tab changed. Click Autofill again.");
         return;
       }
-      const response = await chrome.tabs.sendMessage(
-        tabId, { type: "AUTOFILL_FIELDS", predictions }, target,
-      );
+      const resume = await getResumePayload();
+
+      const response = await chrome.tabs.sendMessage(tabId, {
+        type: "AUTOFILL_FIELDS",
+        predictions,
+        resume,
+      });
       if (response.error) {
         setNotice(response.error);
         return;
@@ -101,7 +105,14 @@ export default function Popup() {
           Manage profile
         </a>
       </header>
-
+      <button
+        onClick={async () => {
+          const result = await uploadSavedResume(tabId ?? 0);
+          console.log(result);
+        }}
+      >
+        Attach Resume
+      </button>
       <section className="mt-6">
         <div className="flex items-center justify-between text-sm">
           <p>Fields detected</p>
