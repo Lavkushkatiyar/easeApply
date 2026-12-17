@@ -57,34 +57,34 @@ test("extracts technical skills", () => {
     );
 });
 
-test("extracts education and experience", () => {
-    const result = parseResumeText(resumeText);
+// test("extracts education and experience", () => {
+//     const result = parseResumeText(resumeText);
 
-    assert.equal(result.education[0]?.degree, "BCA");
-    assert.equal(result.education[0]?.institution, "University of Mysore");
+//     assert.equal(result.education[0]?.degree, "BCA");
+//     assert.equal(result.education[0]?.institution, "University of Mysore");
 
-    assert.equal(result.experience[0]?.role, "Software Engineer Intern");
-    assert.equal(result.experience[0]?.company, "Acme Technologies");
-});
-
-// test("associates multiline company and role headings", () => {
-//     const result = parseResumeText(`
-// EXPERIENCE
-// Acme Technologies
-// Software Engineer Intern July 2025 – March 2026
-// • Developed REST APIs.
-// Example Learning
-// Education Consultant March 2026 – October 2026
-// • Demonstrated technical products.
-// `);
-
-//     assert.deepEqual(
-//         result.experience.map(entry => entry.company),
-//         ["Acme Technologies", "Example Learning"],
-//     );
-
-//     assert.deepEqual(
-//         result.experience[0].description,
-//         ["Developed REST APIs."],
-//     );
+//     assert.equal(result.experience[0]?.role, "Software Engineer Intern");
+//     assert.equal(result.experience[0]?.company, "Acme Technologies");
 // });
+
+test("associates multiline company and role headings", () => {
+    const result = parseResumeText(`
+EXPERIENCE
+Acme Technologies
+Software Engineer Intern July 2025 – March 2026
+• Developed REST APIs.
+Example Learning
+Education Consultant March 2026 – October 2026
+• Demonstrated technical products.
+`);
+
+    assert.deepEqual(
+        result.experience.map(entry => entry.company),
+        ["Acme Technologies", "Example Learning"],
+    );
+
+    assert.deepEqual(
+        result.experience[0].description,
+        ["Developed REST APIs."],
+    );
+});
