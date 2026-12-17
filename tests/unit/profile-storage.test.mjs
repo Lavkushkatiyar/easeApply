@@ -25,20 +25,25 @@ function mockStorage(context, saved) {
 test("loads legacy single-entry profiles and supplies missing defaults", async context => {
   mockStorage(context, {
     firstName: "Sam",
-    education: { institution: "College" },
+    education: { institution: "College", courseDuration: "48" },
     experience: { company: "Studio", responsibilities: ["Design"] },
     skills: ["JS", "JS"],
   });
 
   const profile = await getProfile();
   assert.equal(profile.firstName, "Sam");
-  assert.deepEqual(profile.education, [{ institution: "College" }]);
+  assert.deepEqual(profile.education, [{
+    ...createEducationEntry(),
+    institution: "College",
+    courseDurationYears: "4",
+  }]);
   assert.deepEqual(profile.experience, [{
     ...createExperienceEntry(), company: "Studio", responsibilities: ["Design"],
   }]);
   assert.deepEqual(profile.skills, new Set(["JS"]));
   assert.deepEqual(profile.projects, []);
   assert.deepEqual(profile.certifications, []);
+  assert.equal(profile.links.leetcode, "");
 });
 
 test("persists newest-first history and serializes skills without mutating the input", async context => {

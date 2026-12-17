@@ -1,13 +1,30 @@
 import { useId } from "react";
 import { Input } from "../../components/Input";
 import type { ExperienceEntry } from "../profile.types";
+import { nextDate, previousDate } from "../../utils/date";
 
-const fields = [
-  { key: "company", label: "Company" },
-  { key: "jobTitle", label: "Job title" },
-  { key: "startDate", label: "Start date", type: "date" },
-  { key: "endDate", label: "End date", type: "date" },
-] as const;
+const companySuggestions = [
+  "Google",
+  "Microsoft",
+  "Amazon",
+  "Apple",
+  "Meta",
+  "Netflix",
+  "Adobe",
+  "Salesforce",
+];
+
+const jobTitleSuggestions = [
+  "Software Engineer",
+  "Frontend Developer",
+  "Backend Developer",
+  "Full Stack Developer",
+  "Data Analyst",
+  "Product Manager",
+  "UX Designer",
+  "DevOps Engineer",
+  "QA Engineer",
+];
 
 interface ProfessionalExperienceProps {
   experience: ExperienceEntry;
@@ -16,19 +33,50 @@ interface ProfessionalExperienceProps {
 
 export function ProfessionalExperience({ experience, onChange }: ProfessionalExperienceProps) {
   const id = useId();
+  const endDateMin = nextDate(experience.startDate);
+  const startDateMax = previousDate(experience.endDate);
 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      {fields.filter(({ key }) => key !== "endDate" || !experience.current).map(({ key, label, ...input }) => (
+      <Input
+        id={`${id}-company`}
+        label="Company"
+        list={`${id}-companies`}
+        value={experience.company}
+        onChange={event => onChange({ ...experience, company: event.target.value })}
+      />
+      <datalist id={`${id}-companies`}>
+        {companySuggestions.map(company => <option key={company} value={company} />)}
+      </datalist>
+      <Input
+        id={`${id}-jobTitle`}
+        label="Job title"
+        list={`${id}-job-titles`}
+        value={experience.jobTitle}
+        onChange={event => onChange({ ...experience, jobTitle: event.target.value })}
+      />
+      <datalist id={`${id}-job-titles`}>
+        {jobTitleSuggestions.map(title => <option key={title} value={title} />)}
+      </datalist>
+      <Input
+        id={`${id}-startDate`}
+        label="Start date"
+        type="date"
+        max={startDateMax}
+        required={Boolean(experience.endDate)}
+        value={experience.startDate}
+        onChange={event => onChange({ ...experience, startDate: event.target.value })}
+      />
+      {!experience.current && (
         <Input
-          key={key}
-          id={`${id}-${key}`}
-          label={label}
-          {...input}
-          value={experience[key]}
-          onChange={event => onChange({ ...experience, [key]: event.target.value })}
+          id={`${id}-endDate`}
+          label="End date (optional if current)"
+          type="date"
+          min={endDateMin}
+          value={experience.endDate}
+          onChange={event => onChange({ ...experience, endDate: event.target.value })}
         />
-      ))}
+      )}
       <label className="flex items-center gap-2 text-sm text-[#252923] sm:col-span-2">
         <input
           type="checkbox"

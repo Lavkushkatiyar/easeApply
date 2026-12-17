@@ -1,9 +1,12 @@
 export interface EducationEntry {
   institution: string;
   degree: string;
+  degreeName: string;
   startDate: string;
   endDate: string;
   fieldOfStudy: string;
+  cgpa: string;
+  courseDurationYears: string;
 }
 
 export interface ProjectEntry {
@@ -39,6 +42,7 @@ export interface UserProfile {
   lastName: string;
   email: string;
   phone: string;
+  address: string;
   city: string;
   region: string;
   country: string;
@@ -56,15 +60,19 @@ export interface UserProfile {
     linkedin: string;
     github: string;
     portfolio: string;
+    leetcode: string;
   };
 }
 
 export const createEducationEntry = (): EducationEntry => ({
   institution: "",
   degree: "",
+  degreeName: "",
   startDate: "",
   endDate: "",
   fieldOfStudy: "",
+  cgpa: "",
+  courseDurationYears: "",
 });
 
 export const createExperienceEntry = (): ExperienceEntry => ({
@@ -81,6 +89,7 @@ export const createEmptyProfile = (): UserProfile => ({
   lastName: "",
   email: "",
   phone: "",
+  address: "",
   city: "",
   region: "",
   country: "",
@@ -93,5 +102,5 @@ export const createEmptyProfile = (): UserProfile => ({
   projects: [],
   certifications: [],
   skills: new Set(),
-  links: { linkedin: "", github: "", portfolio: "" },
+  links: { linkedin: "", github: "", portfolio: "", leetcode: "" },
 });

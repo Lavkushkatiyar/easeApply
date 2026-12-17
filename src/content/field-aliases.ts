@@ -140,6 +140,7 @@ export const fieldDefinitions = {
     "Enter your mobile number",
     "What is your phone number?",
   ],
+  address: ["address", "street address", "home address", "mailing address", "residential address"],
   city: ["city", "city of residence", "current city"],
   region: ["state", "province", "state or province", "state province region"],
   country: ["country", "country of residence", "country region"],
@@ -187,7 +188,6 @@ export const fieldDefinitions = {
   ],
   degree: [
     "Degree",
-    "Degree name",
     "Degree type",
     "Academic degree",
     "Degree obtained",
@@ -197,7 +197,6 @@ export const fieldDefinitions = {
     "Academic qualification",
     "Educational qualification",
     "degree diploma",
-    "Name of degree",
     "Highest qualification",
     "Type of degree",
     "Education qualification",
@@ -215,6 +214,9 @@ export const fieldDefinitions = {
     "What degree are you pursuing?",
     "What degree did you obtain?",
   ],
+  degreeName: ["name of degree", "degree name", "course name", "name of course", "program name", "programme name"],
+  cgpa: ["CGPA", "GPA", "grade point average", "cumulative GPA", "cumulative grade point average"],
+  courseDuration: ["course duration", "course duration in years", "course duration years optional", "program duration", "programme duration", "duration of course"],
   fieldOfStudy: [
     "field of study", "major", "major subject", "major area of study", "discipline",
     "area of study", "specialization", "specialisation", "branch of study", "course of study",
@@ -342,6 +344,7 @@ export const fieldDefinitions = {
   ],
 
   portfolio: ["portfolio", "portfolio url", "portfolio link", "portfolio website", "personal portfolio", "online portfolio", "personal website", "website"],
+  leetcode: ["LeetCode", "LeetCode profile", "LeetCode URL", "LeetCode profile URL"],
   educationStart: ["education start date", "college start date", "course start date"],
   educationEnd: ["education end date", "college end date", "graduation date", "course end date"],
   employmentStart: ["employment start date", "job start date", "date of joining", "work start date"],

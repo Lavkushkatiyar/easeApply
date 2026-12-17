@@ -60,9 +60,12 @@ const hasEntryData = (mapping: FieldMapping): boolean =>
 export const createEducationMapping = (entry: EducationEntry): FieldMapping => ({
     university: entry.institution,
     degree: entry.degree,
+    degreeName: entry.degreeName,
     fieldOfStudy: entry.fieldOfStudy,
     educationStart: entry.startDate,
     educationEnd: entry.endDate,
+    cgpa: entry.cgpa,
+    courseDuration: entry.courseDurationYears,
 });
 
 export const createExperienceMapping = (entry: ExperienceEntry): FieldMapping => ({

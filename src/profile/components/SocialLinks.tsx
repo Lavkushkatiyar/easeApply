@@ -5,9 +5,10 @@ interface SocialLinksProps {
     linkedin: string;
     github: string;
     portfolio: string;
+    leetcode: string;
   };
   onFieldChange: (
-    field: "linkedin" | "github" | "portfolio",
+    field: keyof SocialLinksProps["links"],
     value: string,
   ) => void;
 }
@@ -48,6 +49,15 @@ export const SocialLinks = ({ links, onFieldChange }: SocialLinksProps) => {
           value={links.portfolio}
           placeholder="https://yourportfolio.com"
           onChange={(event) => onFieldChange("portfolio", event.target.value)}
+        />
+
+        <Input
+          id="leetcode"
+          label="LeetCode"
+          type="url"
+          value={links.leetcode}
+          placeholder="https://leetcode.com/u/username"
+          onChange={(event) => onFieldChange("leetcode", event.target.value)}
         />
       </div>
     </section>
