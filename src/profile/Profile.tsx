@@ -8,10 +8,12 @@ import { ProfessionalExperience } from "./components/ProfessionalExperience";
 import { ResumeUpload } from "./components/ResumeUpload";
 import { SkillsInformation } from "./components/SkillsInformation";
 import { SocialLinks } from "./components/SocialLinks";
+import { SavedFacts } from "./components/SavedFacts";
 import "./profile.css";
 
 const sections = [
   { id: "personal", title: "Personal information" },
+  { id: "facts", title: "Saved facts" },
   { id: "availability", title: "Location and availability" },
   { id: "education", title: "Education" },
   { id: "experience", title: "Professional experience" },
@@ -75,6 +77,7 @@ export const Profile = () => {
               <div id="personal" className="profile-card">
                 <PersonalInformation profile={profile} onFieldChange={updateProfileField} />
               </div>
+              <SavedFacts />
               <div id="availability" className="profile-card">
                 <ApplicationInformation profile={profile} onFieldChange={updateProfileField} />
               </div>
