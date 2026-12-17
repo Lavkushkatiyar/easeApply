@@ -2,7 +2,11 @@ import {
   detectFormFields,
   type DetectedField,
 } from "./field-detector";
-
+import {
+  attachResume,
+  detectResumeInputs,
+  type ResumePayload,
+} from "./resume-upload";
 import type { Predictions } from "./recognition";
 
 import {
@@ -25,8 +29,14 @@ declare global {
 }
 
 interface ExtensionMessage {
-  type: "DETECT_FIELDS" | "GET_QUESTIONS" | "AUTOFILL_FIELDS";
+  type:
+  | "DETECT_FIELDS"
+  | "GET_QUESTIONS"
+  | "AUTOFILL_FIELDS"
+  | "UPLOAD_RESUME";
+
   predictions?: Predictions;
+  resume?: ResumePayload;
 }
 
 interface ExtensionResponse {
@@ -34,6 +44,9 @@ interface ExtensionResponse {
   filledCount?: number;
   questions?: string[];
   error?: string;
+  resumeDetected?: boolean;
+  resumeAttached?: boolean;
+  resumeError?: string;
 }
 
 const getUnresolvedFields = (
@@ -51,6 +64,7 @@ const getUnresolvedFields = (
 
 const handleAutofill = async (
   predictions?: Predictions,
+  resume?: ResumePayload,
 ): Promise<ExtensionResponse> => {
   stopFactCapture();
 
@@ -82,6 +96,19 @@ const handleAutofill = async (
   ];
 
   const filledCount = await autofillFields(mappedFields);
+  let resumeAttached = false;
+  let resumeError: string | undefined;
+
+  if (resume && detectResumeInputs().length > 0) {
+    try {
+      const result = attachResume(resume);
+
+      resumeAttached = result.resumeAttached;
+      resumeError = result.error;
+    } catch {
+      resumeError = "Resume attachment failed.";
+    }
+  }
 
   const unresolvedFields = getUnresolvedFields(
     fields,
@@ -97,7 +124,9 @@ const handleAutofill = async (
 
   return {
     detectedCount: fields.length,
-    filledCount,
+    filledCount: filledCount + Number(resumeAttached),
+    resumeAttached,
+    resumeError,
   };
 };
 
@@ -111,8 +140,8 @@ const handleMessage = (
 
     sendResponse({
       detectedCount: fields.length,
+      resumeDetected: detectResumeInputs(fields).length === 1,
     });
-
     return false;
   }
 
@@ -123,12 +152,31 @@ const handleMessage = (
 
     return false;
   }
+  if (message.type === "UPLOAD_RESUME") {
+    if (!message.resume) {
+      sendResponse({
+        resumeAttached: false,
+        error: "No resume provided.",
+      });
 
+      return false;
+    }
+
+    try {
+      sendResponse(attachResume(message.resume));
+    } catch {
+      sendResponse({
+        resumeAttached: false,
+        error: "Resume attachment failed.",
+      });
+    }
+
+    return false;
+  }
   if (message.type !== "AUTOFILL_FIELDS") {
     return false;
   }
-
-  void handleAutofill(message.predictions)
+  void handleAutofill(message.predictions, message.resume)
     .then(sendResponse)
     .catch(() => sendResponse({ error: "Autofill failed" }));
 
