@@ -72,7 +72,8 @@ export const SKILL_TAXONOMY: Record<string, string[]> = {
     FastAPI: ["fastapi"],
     Linux: ["linux", "unix"],
 };
-
+const ROLE_REGEX =
+    /\b(?:engineer|developer|scientist|manager|analyst|designer|intern|lead|consultant|architect|specialist|officer|assistant|member|contributor|trainee|associate)\b/i;
 const sectionAliases: Record<string, RegExp> = {
     skills: /^(?:technical\s+)?(?:skills|technical\s+skills|core\s+competencies|technologies|tools\s+&?\s+technologies|skills\s+&?\s+tools)\s*:??$/i,
     experience: /^(?:professional\s+|work\s+)?(?:experience|employment|work\s+history|career\s+history|internships|industry\s+experience)\s*:??$/i,
@@ -251,13 +252,63 @@ function extractEducation(lines: string[]) {
 
 const BULLET_REGEX = /^[\s•▪●*–—\u2022\u25CF\u25AA\u25E6\u2043-]+\s*/;
 
-function extractExperience(lines: string[]) {
+function getCompanyRoleHeading(
+    company: string,
+    roleLine?: string,
+): string | null {
+    if (!company || !roleLine) return null;
+
+    if (
+        BULLET_REGEX.test(company) ||
+        extractDates(company) ||
+        company.length > 100 ||
+        /[.!?]$/.test(company)
+    ) {
+        return null;
+    }
+
+    const dates = extractDates(roleLine);
+
+    if (!dates || !ROLE_REGEX.test(roleLine)) {
+        return null;
+    }
+
+    const role = roleLine.replace(dates, "").trim();
+
+    if (/[|—]|\s[-–]\s/.test(role)) {
+        return null;
+    }
+
+    return `${company} | ${role} | ${dates}`;
+}
+
+function normalizeExperienceLines(lines: string[]): string[] {
+    const normalized: string[] = [];
+    let index = 0;
+
+    while (index < lines.length) {
+        const heading = getCompanyRoleHeading(
+            lines[index],
+            lines[index + 1],
+        );
+
+        normalized.push(heading ?? lines[index]);
+
+        index += heading ? 2 : 1;
+    }
+
+    return normalized;
+}
+
+function extractExperience(rawLines: string[]) {
+    const lines = normalizeExperienceLines(rawLines);
     const entries: ExperienceItem[] = [];
     let current: ExperienceItem | null = null;
 
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
         const isBullet = BULLET_REGEX.test(line);
+
 
         if (isBullet) {
             const cleanedBullet = line.replace(BULLET_REGEX, "").trim();
@@ -270,7 +321,7 @@ function extractExperience(lines: string[]) {
         }
 
         const dates = extractDates(line);
-        const hasRoleKeyword = /\b(?:engineer|developer|scientist|manager|analyst|designer|intern|lead|consultant|architect|specialist|officer|assistant|member|contributor)\b/i.test(line);
+        const hasRoleKeyword = ROLE_REGEX.test(line);
         const isExplicitHeading = (line.includes("—") || line.includes(" - ") || line.includes(" | ")) && (dates || hasRoleKeyword);
 
         if (isExplicitHeading || (dates && hasRoleKeyword)) {
@@ -280,7 +331,7 @@ function extractExperience(lines: string[]) {
             let role: string | null = null;
             let company: string | null = null;
 
-            if (parts.length >= 2) {
+            if (hasRoleKeyword && !ROLE_REGEX.test(parts[0])) {
                 if (hasRoleKeyword && !/\b(?:engineer|developer|scientist|manager|analyst|designer|intern|lead|consultant|architect|specialist|officer|assistant|member|contributor)\b/i.test(parts[0])) {
                     company = parts[0].trim();
                     role = parts.slice(1).join(" — ").trim();

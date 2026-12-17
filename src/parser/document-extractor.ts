@@ -13,6 +13,7 @@ interface TextRow {
 }
 
 const ROW_TOLERANCE = 2;
+
 GlobalWorkerOptions.workerSrc = workerUrl;
 
 function reconstructPage(fragments: TextFragment[]): string {
