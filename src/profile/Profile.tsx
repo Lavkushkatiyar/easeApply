@@ -13,12 +13,12 @@ import "./profile.css";
 
 const sections = [
   { id: "personal", title: "Personal information" },
-  { id: "facts", title: "Saved facts" },
   { id: "availability", title: "Location and availability" },
   { id: "education", title: "Education" },
   { id: "experience", title: "Professional experience" },
   { id: "skills", title: "Skills" },
   { id: "links", title: "Social links" },
+  { id: "facts", title: "Saved facts" },
 ];
 
 export const Profile = () => {
@@ -77,7 +77,6 @@ export const Profile = () => {
               <div id="personal" className="profile-card">
                 <PersonalInformation profile={profile} onFieldChange={updateProfileField} />
               </div>
-              <SavedFacts />
               <div id="availability" className="profile-card">
                 <ApplicationInformation profile={profile} onFieldChange={updateProfileField} />
               </div>
@@ -110,6 +109,7 @@ export const Profile = () => {
               <div id="links" className="profile-card">
                 <SocialLinks links={profile.links} onFieldChange={updateLinksField} />
               </div>
+              <SavedFacts />
 
               <div className="profile-save-bar">
                 <div>
