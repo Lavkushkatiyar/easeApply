@@ -1,11 +1,22 @@
 import { useEffect, useState, type ChangeEvent } from "react";
 import { getResume, removeResume, saveResume, type StoredResume } from "../../storage/resume-storage";
-
+import { parseSavedResume } from "../../parser/import-resume";
 const formatDate = new Intl.DateTimeFormat(undefined, {
   month: "short",
   day: "numeric",
   year: "numeric",
 });
+
+async function testParser() {
+  try {
+    const result = await parseSavedResume();
+
+    console.table(result);
+
+  } catch (error) {
+    console.error(error);
+  }
+}
 
 function fileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} ${bytes === 1 ? "byte" : "bytes"}`;
@@ -88,6 +99,19 @@ export function ResumeUpload() {
           )}
         </div>
       </div>
+
+
+
+      <button
+        type="button"
+        disabled={!resume || operation !== null}
+        onClick={() => void testParser()}
+      >
+        Test Parser
+      </button>
+
+
+
 
       <div className="profile-resume-actions">
         <label className="profile-action profile-action-primary profile-upload-button" data-disabled={operation !== null}>
