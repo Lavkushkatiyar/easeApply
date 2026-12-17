@@ -72,6 +72,100 @@ export const SKILL_TAXONOMY: Record<string, string[]> = {
     FastAPI: ["fastapi"],
     Linux: ["linux", "unix"],
 };
+
+const SKILL_ALIASES = new Map(
+    Object.entries(SKILL_TAXONOMY).flatMap(([canonical, aliases]) =>
+        [canonical, ...aliases].map(alias =>
+            [alias.toLowerCase(), canonical] as const,
+        ),
+    ),
+);
+
+const AMBIGUOUS_ALIASES = new Set([
+    "c", "r", "go", "next", "rest", "node", "express",
+]);
+
+function extractKnownSkills(text: string): string[] {
+    return Object.entries(SKILL_TAXONOMY)
+        .filter(([, aliases]) =>
+            aliases.some(alias => {
+                if (AMBIGUOUS_ALIASES.has(alias.toLowerCase())) {
+                    return false;
+                }
+
+                const escaped = alias.replace(
+                    /[.*+?^${}()|[\]\\]/g,
+                    "\\$&",
+                );
+
+                const pattern = new RegExp(
+                    `(?:^|[^a-z0-9+#])${escaped}(?=$|[^a-z0-9+#])`,
+                    "i",
+                );
+
+                return pattern.test(text);
+            }),
+        )
+        .map(([canonical]) => canonical);
+}
+
+const SKILL_CATEGORY_REGEX =
+    /^[a-zA-Z][a-zA-Z0-9 &/+-]{0,40}\s*:\s*/;
+
+function groupSkillLines(lines: string[]): string[] {
+    const groups: string[] = [];
+    let currentGroup = "";
+
+    for (const line of lines) {
+        if (SKILL_CATEGORY_REGEX.test(line)) {
+            if (currentGroup) groups.push(currentGroup);
+            currentGroup = line.replace(SKILL_CATEGORY_REGEX, "");
+        } else if (currentGroup) {
+            currentGroup += ` ${line}`;
+        } else {
+            groups.push(line);
+        }
+    }
+
+    if (currentGroup) groups.push(currentGroup);
+
+    return groups;
+}
+
+function extractListedSkills(lines: string[]): string[] {
+    return groupSkillLines(lines)
+        .flatMap(group =>
+            group.replace(/[()]/g, ",").split(/[,;•|]/),
+        )
+        .map(clean)
+        .filter(Boolean)
+        .map(skill =>
+            SKILL_ALIASES.get(skill.toLowerCase()) ?? skill,
+        );
+}
+
+function extractSkills(
+    text: string,
+    skillLines: string[],
+): string[] {
+    const skills = [
+        ...extractListedSkills(skillLines),
+        ...extractKnownSkills(text),
+    ];
+
+    const uniqueSkills = new Map<string, string>();
+
+    for (const skill of skills) {
+        const key = skill.toLowerCase();
+
+        if (!uniqueSkills.has(key)) {
+            uniqueSkills.set(key, skill);
+        }
+    }
+
+    return Array.from(uniqueSkills.values());
+}
+
 const ROLE_REGEX =
     /\b(?:engineer|developer|scientist|manager|analyst|designer|intern|lead|consultant|architect|specialist|officer|assistant|member|contributor|trainee|associate)\b/i;
 const sectionAliases: Record<string, RegExp> = {
@@ -149,22 +243,7 @@ function sectioned(lines: string[]) {
     return sections;
 }
 
-function extractSkills(text: string, skillLines: string[]) {
-    const source = `${skillLines.join(" ")} ${text}`.toLowerCase();
-    const matched = new Set<string>();
 
-    for (const [canonical, aliases] of Object.entries(SKILL_TAXONOMY)) {
-        for (const alias of aliases) {
-            const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-            const regex = new RegExp(`(?:^|[^a-z0-9+#.])${escaped}(?=$|[^a-z0-9+#.])`, "i");
-            if (regex.test(source)) {
-                matched.add(canonical);
-                break;
-            }
-        }
-    }
-    return Array.from(matched);
-}
 
 function extractDates(value: string) {
     return (
