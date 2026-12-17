@@ -42,6 +42,7 @@ test("loads legacy single-entry profiles and supplies missing defaults", async c
   assert.deepEqual(profile.skills, new Set(["JS"]));
   assert.deepEqual(profile.projects, []);
   assert.deepEqual(profile.certifications, []);
+  assert.equal(profile.links.leetcode, "");
 });
 
 test("persists newest-first history and serializes skills without mutating the input", async context => {

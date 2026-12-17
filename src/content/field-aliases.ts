@@ -345,6 +345,7 @@ export const fieldDefinitions = {
   ],
 
   portfolio: ["portfolio", "portfolio url", "portfolio link", "portfolio website", "personal portfolio", "online portfolio", "personal website", "website"],
+  leetcode: ["LeetCode", "LeetCode profile", "LeetCode URL", "LeetCode profile URL"],
   educationStart: ["education start date", "college start date", "course start date"],
   educationEnd: ["education end date", "college end date", "graduation date", "course end date"],
   employmentStart: ["employment start date", "job start date", "date of joining", "work start date"],

@@ -48,6 +48,7 @@ export async function getProfile(): Promise<UserProfile | null> {
   return {
     ...createEmptyProfile(),
     ...storedProfile,
+    links: { ...createEmptyProfile().links, ...storedProfile.links },
     education: educationEntries.map(entry => ({ ...createEducationEntry(), ...entry })),
     experience: experienceEntries.map(entry => ({ ...createExperienceEntry(), ...entry })),
     skills: new Set(storedProfile.skills),

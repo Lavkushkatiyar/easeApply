@@ -59,6 +59,7 @@ export interface UserProfile {
     linkedin: string;
     github: string;
     portfolio: string;
+    leetcode: string;
   };
 }
 
@@ -99,5 +100,5 @@ export const createEmptyProfile = (): UserProfile => ({
   projects: [],
   certifications: [],
   skills: new Set(),
-  links: { linkedin: "", github: "", portfolio: "" },
+  links: { linkedin: "", github: "", portfolio: "", leetcode: "" },
 });

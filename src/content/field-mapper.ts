@@ -36,6 +36,7 @@ export const createFieldMapping = (
     linkedin: links.linkedin,
     github: links.github,
     portfolio: links.portfolio,
+    leetcode: links.leetcode,
     city: profile.city,
     address: profile.address,
     region: profile.region,
