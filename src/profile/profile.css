@@ -13,7 +13,7 @@
 }
 
 .profile-container {
-  width: min(1120px, calc(100% - 2 * clamp(16px, 4vw, 38px)));
+  width: min(1360px, calc(100% - 2 * clamp(16px, 4vw, 38px)));
   margin-inline: auto;
 }
 
@@ -37,11 +37,11 @@
 }
 
 .profile-main {
-  padding-block: clamp(26px, 5vw, 50px) clamp(36px, 7vw, 76px);
+  padding-block: 28px clamp(36px, 7vw, 76px);
 }
 
 .profile-intro {
-  margin-bottom: clamp(20px, 4vw, 35px);
+  margin-bottom: 16px;
 }
 
 .profile-intro h1 {
@@ -224,17 +224,11 @@
 }
 
 .profile-navigation {
-  display: none;
-}
-
-.profile-navigation h2 {
-  font-size: 19px;
-}
-
-.profile-navigation ul {
-  display: grid;
-  gap: 2px;
-  margin: 9px -7px 0;
+  display: flex;
+  overflow-x: auto;
+  white-space: nowrap;
+  margin-bottom: 16px;
+  gap: 8px;
 }
 
 .profile-navigation a {
@@ -340,9 +334,9 @@
   flex: 1;
 }
 
-@media (min-width: 760px) {
+@media (min-width: 960px) {
   .profile-layout {
-    grid-template-columns: minmax(0, 1fr) minmax(230px, 290px);
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
     gap: 22px;
   }
 
@@ -352,10 +346,11 @@
 
   .profile-sidebar {
     grid-area: 1 / 2;
-  }
-
-  .profile-navigation {
-    display: block;
+    position: sticky;
+    top: 12px;
+    max-height: calc(100dvh - 24px);
+    overflow: auto;
+    border-radius: 21px;
   }
 }
 
@@ -368,3 +363,70 @@
     transform: none;
   }
 }
+
+.cv-empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 32px 12px;
+  border: 1px dashed #a6b7aa;
+  border-radius: 14px;
+  background: #f3f5ed;
+  color: var(--profile-green);
+  text-align: center;
+  font-size: 15px;
+}
+
+.cv-toolbar, .cv-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--profile-green);
+}
+
+.cv-controls { margin-left: auto; }
+.cv-controls button { font-size: 20px; }
+
+.cv-toolbar button {
+  padding: 4px 9px;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cv-toolbar button:is([aria-pressed="true"], :enabled:hover) {
+  background: #e2ebdf;
+}
+
+.cv-toolbar button:disabled {
+  opacity: .4;
+  cursor: default;
+}
+
+.cv-viewer {
+  min-width: 0;
+  max-height: max(320px, calc(100dvh - 300px));
+  overflow: auto;
+  background: var(--profile-recessed);
+  padding: 10px;
+  border-radius: 10px;
+}
+
+.cv-viewer canvas {
+  max-width: none;
+  height: auto;
+  box-shadow: 0 2px 6px #202b2526;
+}
+
+.cv-viewer pre {
+  background: white;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 16px;
+  font: 14px/1.6 system-ui, sans-serif;
+}
+
+.profile-resume { grid-template-columns: minmax(0, 1fr); }
+.profile-resume-actions > label { flex: 1; }

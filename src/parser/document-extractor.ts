@@ -1,4 +1,4 @@
-import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
+import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 interface TextFragment {
     text: string;
@@ -46,49 +46,51 @@ function reconstructPage(fragments: TextFragment[]): string {
 }
 
 
-export const extractPdfText = async (file: Blob): Promise<string> => {
-    const buffer = await file.arrayBuffer();
+export function openPdf(data: ArrayBuffer) {
+    return getDocument({ data: new Uint8Array(data) });
+}
 
-    const loadingTask = getDocument({
-        data: new Uint8Array(buffer),
-    });
+export async function extractDocumentText(document: PDFDocumentProxy): Promise<string> {
+    const pages: string[] = [];
 
+    for (
+        let pageNumber = 1;
+        pageNumber <= document.numPages;
+        pageNumber++
+    ) {
+        const page = await document.getPage(pageNumber);
+        const content = await page.getTextContent();
+        const viewport = page.getViewport({ scale: 1 });
+
+        const fragments = content.items.flatMap(item => {
+            if (!("str" in item) || !item.str.trim()) {
+                return [];
+            }
+
+            const [x, y] = viewport.convertToViewportPoint(
+                item.transform[4],
+                item.transform[5],
+            );
+
+            return [{
+                text: item.str,
+                x,
+                y,
+                width: item.width,
+            }];
+        });
+
+        pages.push(reconstructPage(fragments));
+    }
+
+    return pages.join("\n").trim();
+}
+
+export async function extractPdfText(file: Blob): Promise<string> {
+    const task = openPdf(await file.arrayBuffer());
     try {
-        const document = await loadingTask.promise;
-        const pages: string[] = [];
-
-        for (
-            let pageNumber = 1;
-            pageNumber <= document.numPages;
-            pageNumber++
-        ) {
-            const page = await document.getPage(pageNumber);
-            const content = await page.getTextContent();
-            const viewport = page.getViewport({ scale: 1 });
-
-            const fragments = content.items.flatMap(item => {
-                if (!("str" in item) || !item.str.trim()) {
-                    return [];
-                }
-
-                const [x, y] = viewport.convertToViewportPoint(
-                    item.transform[4],
-                    item.transform[5],
-                );
-
-                return [{
-                    text: item.str,
-                    x,
-                    y,
-                    width: item.width,
-                }];
-            });
-
-            pages.push(reconstructPage(fragments));
-        }
-
-        return pages.join("\n").trim();
+        return await extractDocumentText(await task.promise);
     } finally {
-        await loadingTask.destroy();
+        await task.destroy();
     }
 }
