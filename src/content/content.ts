@@ -18,6 +18,7 @@ import { createRepeatableMappings } from "./repeatable-mapper";
 import { prepareRepeatableSections } from "./repeatable-autofill";
 import { stopFactCapture, startFactCapture } from "./fact-capture";
 import { mapSavedFacts } from "./fact-mapper";
+import { attachResume, detectResumeInputs, type ResumePayload, type ResumeUploadResult } from "./resume-upload";
 
 declare global {
   interface Window {
@@ -25,9 +26,11 @@ declare global {
   }
 }
 
-interface ExtensionMessage {
-  type: "DETECT_FIELDS" | "GET_QUESTIONS" | "REVIEW_FIELDS" | "AUTOFILL_FIELDS" | "FOCUS_REMAINING";
+export interface ExtensionMessage {
+  type: "DETECT_FIELDS" | "GET_QUESTIONS" | "REVIEW_FIELDS" | "AUTOFILL_FIELDS" | "FOCUS_REMAINING" | "UPLOAD_RESUME";
   predictions?: Predictions;
+  resume?: ResumePayload;
+  resumeAvailable?: boolean;
 }
 
 export interface FieldReview {
@@ -35,12 +38,15 @@ export interface FieldReview {
   filled: boolean;
 }
 
-interface ExtensionResponse {
+export interface ExtensionResponse {
   detectedCount?: number;
   application?: ApplicationDetails;
   fields?: FieldReview[];
   filledCount?: number;
   focused?: boolean;
+  resumeDetected?: boolean;
+  resumeAttached?: boolean;
+  resumeError?: string;
   questions?: string[];
   error?: string;
 }
@@ -58,22 +64,27 @@ const getUnresolvedFields = (
   );
 };
 
-const detectApplicationFields = (): DetectedField[] =>
-  detectFormFields().filter(({ element, type, isCombobox }) =>
+const detectApplicationFields = (): DetectedField[] => {
+  const fields = detectFormFields();
+  const resumeInputs = new Set<Element>(detectResumeInputs(fields));
+  return fields.filter(({ element, type, isCombobox }) =>
     !["hidden", "submit", "reset", "image"].includes(type) &&
-    element.getClientRects().length > 0 &&
+    (element.getClientRects().length > 0 || resumeInputs.has(element)) &&
     !element.matches(":disabled") &&
     (isCombobox || !element.matches("[readonly]")) &&
-    !element.closest('[aria-hidden="true"], [aria-disabled="true"], [inert]'),
+    !element.closest('[aria-disabled="true"], [inert]') &&
+    (!element.closest('[aria-hidden="true"]') || resumeInputs.has(element)),
   );
+};
 
 const mapAnswers = async (
   fields: DetectedField[],
   profile: Awaited<ReturnType<typeof getProfile>>,
   predictions?: Predictions,
 ): Promise<MappedField[]> => {
-  const profileMapped = profile ? mapFields(fields, profile, predictions) : [];
-  const factMapped = await mapSavedFacts(getUnresolvedFields(fields, profileMapped));
+  const answerFields = fields.filter(({ type }) => type !== "file");
+  const profileMapped = profile ? mapFields(answerFields, profile, predictions) : [];
+  const factMapped = await mapSavedFacts(getUnresolvedFields(answerFields, profileMapped));
   return [...profileMapped, ...factMapped];
 };
 
@@ -83,22 +94,59 @@ let lastReviewedField: DetectedField["element"] | undefined;
 const isFilled = (element: DetectedField["element"]): boolean =>
   filledComboboxes.has(element) || hasFieldValue(element);
 
+const availableResumeInput = (fields: DetectedField[]): HTMLInputElement | undefined => {
+  const inputs = detectResumeInputs(fields);
+  return inputs.length === 1 && !inputs[0].files?.length ? inputs[0] : undefined;
+};
+
 const summarizeFields = (
   fields: DetectedField[],
   mappedFields: MappedField[],
-): FieldReview[] => {
+  resumeAvailable = false,
+): ExtensionResponse => {
   const recognized = new Set(mappedFields.map(({ element }) => element));
-  return fields.map(({ element }) => ({
-    recognized: recognized.has(element),
-    filled: isFilled(element),
-  }));
+  const resumeInput = availableResumeInput(fields);
+  if (resumeInput && resumeAvailable) recognized.add(resumeInput);
+  return {
+    detectedCount: fields.length,
+    resumeDetected: Boolean(resumeInput),
+    fields: fields.map(({ element }) => ({
+      recognized: recognized.has(element),
+      filled: isFilled(element),
+    })),
+  };
 };
 
-const handleFieldReview = async (predictions?: Predictions): Promise<ExtensionResponse> => {
+const handleFieldReview = async (message: ExtensionMessage): Promise<ExtensionResponse> => {
   const fields = detectApplicationFields();
   const profile = await getProfile();
-  const mappedFields = await mapAnswers(fields, profile, predictions);
-  return { fields: summarizeFields(fields, mappedFields) };
+  const mappedFields = await mapAnswers(fields, profile, message.predictions);
+  return summarizeFields(fields, mappedFields, message.resumeAvailable);
+};
+
+const attachApplicationResume = (
+  resume: ResumePayload,
+  fields: DetectedField[],
+): ResumeUploadResult => {
+  try {
+    return attachResume(resume, fields);
+  } catch {
+    return { resumeAttached: false, error: "Resume attachment failed." };
+  }
+};
+
+const handleResumeUpload = async (message: ExtensionMessage): Promise<ExtensionResponse> => {
+  if (!message.resume) return { error: "No saved resume found." };
+
+  const fields = detectApplicationFields();
+  const result = attachApplicationResume(message.resume, fields);
+  const profile = await getProfile();
+  const mappedFields = await mapAnswers(fields, profile, message.predictions);
+  return {
+    ...summarizeFields(fields, mappedFields, true),
+    resumeAttached: result.resumeAttached,
+    resumeError: result.error,
+  };
 };
 
 const focusRemaining = async (predictions?: Predictions): Promise<ExtensionResponse> => {
@@ -119,12 +167,10 @@ const focusRemaining = async (predictions?: Predictions): Promise<ExtensionRespo
 
   const profile = await getProfile();
   const mappedFields = await mapAnswers(fields, profile, predictions);
-  return { fields: summarizeFields(fields, mappedFields), focused: Boolean(lastReviewedField) };
+  return { ...summarizeFields(fields, mappedFields), focused: Boolean(lastReviewedField) };
 };
 
-const handleAutofill = async (
-  predictions?: Predictions,
-): Promise<ExtensionResponse> => {
+const handleAutofill = async (message: ExtensionMessage): Promise<ExtensionResponse> => {
   stopFactCapture();
 
   const profile = await getProfile();
@@ -132,15 +178,19 @@ const handleAutofill = async (
 
   await prepareRepeatableSections(createRepeatableMappings(profile));
   const fields = detectApplicationFields();
-  const mappedFields = await mapAnswers(fields, profile, predictions);
+  const mappedFields = await mapAnswers(fields, profile, message.predictions);
   lastReviewedField = undefined;
   const comboboxes = new Set(fields.filter(field => field.isCombobox).map(field => field.element));
   const filledCount = await autofillFields(mappedFields, element => {
     if (comboboxes.has(element) && !hasFieldValue(element)) filledComboboxes.add(element);
   });
 
+  const resumeResult = message.resume && detectResumeInputs(fields).length
+    ? attachApplicationResume(message.resume, fields)
+    : undefined;
+
   const unresolvedFields = getUnresolvedFields(
-    fields,
+    fields.filter(({ type }) => type !== "file"),
     mappedFields,
   );
 
@@ -152,9 +202,10 @@ const handleAutofill = async (
   });
 
   return {
-    detectedCount: fields.length,
-    filledCount,
-    fields: summarizeFields(fields, mappedFields),
+    ...summarizeFields(fields, mappedFields, Boolean(message.resume)),
+    filledCount: filledCount + Number(Boolean(resumeResult?.resumeAttached)),
+    resumeAttached: resumeResult?.resumeAttached,
+    resumeError: resumeResult?.error,
   };
 };
 
@@ -169,6 +220,7 @@ const handleMessage = (
     sendResponse({
       detectedCount: fields.length,
       application: fields.length ? detectApplicationDetails() : undefined,
+      resumeDetected: Boolean(availableResumeInput(fields)),
     });
 
     return false;
@@ -183,7 +235,7 @@ const handleMessage = (
   }
 
   if (message.type === "REVIEW_FIELDS") {
-    void handleFieldReview(message.predictions)
+    void handleFieldReview(message)
       .then(sendResponse)
       .catch(() => sendResponse({ error: "Field scan failed" }));
     return true;
@@ -196,11 +248,18 @@ const handleMessage = (
     return true;
   }
 
+  if (message.type === "UPLOAD_RESUME") {
+    void handleResumeUpload(message)
+      .then(sendResponse)
+      .catch(() => sendResponse({ error: "Resume attachment failed." }));
+    return true;
+  }
+
   if (message.type !== "AUTOFILL_FIELDS") {
     return false;
   }
 
-  void handleAutofill(message.predictions)
+  void handleAutofill(message)
     .then(sendResponse)
     .catch(() => sendResponse({ error: "Autofill failed" }));
 

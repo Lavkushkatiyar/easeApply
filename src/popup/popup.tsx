@@ -4,8 +4,10 @@ import { predictQuestions } from "./embeddings";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FactSuggestions } from "../components/FactSuggestions";
 import { getProfile } from "../storage/profile-storage";
-import type { FieldReview } from "../content/content";
-import { DetectedFieldsPanel } from "./DetectedFieldsPanel";
+import { getResume } from "../storage/resume-storage";
+import { getResumePayload } from "./resume-client";
+import type { ExtensionMessage, ExtensionResponse, FieldReview } from "../content/content";
+import { DetectedFieldsPanel, type PanelAction } from "./DetectedFieldsPanel";
 import type { ApplicationDetails } from "../content/application-details";
 import { ApplicationPanel } from "./ApplicationPanel";
 import { PanelShell } from "./PanelShell";
@@ -29,7 +31,8 @@ const executeScript = async (tabId: number) =>
 export default function Popup() {
   const [tabId, setTabId] = useState<number | null>(null);
   const [detectedCount, setDetectedCount] = useState(0);
-  const [action, setAction] = useState<"review" | "fill" | "focus" | null>(null);
+  const [action, setAction] = useState<PanelAction | null>(null);
+  const [resumeDetected, setResumeDetected] = useState(false);
   const [completed, setCompleted] = useState(false);
   const [answerSaved, setAnswerSaved] = useState(false);
   const [notice, setNotice] = useState("");
@@ -39,7 +42,7 @@ export default function Popup() {
   const [scanStatus, setScanStatus] = useState<ScanStatus>("scanning");
   const [profileStatus, setProfileStatus] = useState<ProfileStatus>("Checking…");
   const scanRequest = useRef(0);
-  const resultDocument = useRef<{ tabId: number; documentId: string; predictions: Predictions } | null>(null);
+  const scannedDocument = useRef<{ tabId: number; documentId: string; predictions: Predictions } | null>(null);
 
   const scanActiveTab = useCallback(async (): Promise<void> => {
     const request = ++scanRequest.current;
@@ -48,7 +51,8 @@ export default function Popup() {
     setFields(null);
     setCompleted(false);
     setAnswerSaved(false);
-    resultDocument.current = null;
+    scannedDocument.current = null;
+    setResumeDetected(false);
     setApplication(undefined);
 
     try {
@@ -68,6 +72,8 @@ export default function Popup() {
         setScanStatus("unavailable");
         return;
       }
+      scannedDocument.current = { tabId: tab.id, documentId: injection.documentId, predictions: {} };
+      setResumeDetected(Boolean(response.resumeDetected));
       setTabId(tab.id);
       setDetectedCount(response.detectedCount);
       setApplication(response.application);
@@ -122,81 +128,80 @@ export default function Popup() {
     };
   }, []);
 
-  const handleAction = async (nextAction: "review" | "fill"): Promise<void> => {
-    if (action) return;
+  const handleAction = async (nextAction: PanelAction): Promise<void> => {
+    const scanned = scannedDocument.current;
+    if (action || !scanned) return;
+
     const request = scanRequest.current;
+    const target = { documentId: scanned.documentId };
+    const notices: string[] = [];
     setAction(nextAction);
     setNotice("");
+
     try {
-      const tab = await getActiveTab();
-      if (tab?.id === undefined) throw new Error("No active tab");
-      const tabId = tab.id;
-      const [injection] = await executeScript(tabId);
-      const target = { documentId: injection.documentId };
-      const { questions } = await chrome.tabs.sendMessage(tabId, { type: "GET_QUESTIONS" }, target);
-      let predictions: Predictions = {};
-      try {
-        predictions = await recognize(questions, predictQuestions);
-      } catch (error) {
-        console.warn("MiniLM unavailable", error);
-        if (request === scanRequest.current) setNotice("Model unavailable. Used exact matches only.");
+      const types: Record<PanelAction, ExtensionMessage["type"]> = {
+        review: "REVIEW_FIELDS",
+        fill: "AUTOFILL_FIELDS",
+        attach: "UPLOAD_RESUME",
+        focus: "FOCUS_REMAINING",
+      };
+      const message: ExtensionMessage = { type: types[nextAction], predictions: scanned.predictions };
+
+      if (nextAction === "review" || nextAction === "fill") {
+        const { questions } = await chrome.tabs.sendMessage(scanned.tabId, { type: "GET_QUESTIONS" }, target);
+        try {
+          message.predictions = await recognize(questions, predictQuestions);
+        } catch (error) {
+          console.warn("MiniLM unavailable", error);
+          message.predictions = {};
+          notices.push("Model unavailable. Used exact matches only.");
+        }
       }
-      const activeTab = await getActiveTab();
+
+      try {
+        if (nextAction === "review") message.resumeAvailable = Boolean(await getResume());
+        if (nextAction === "attach" || (nextAction === "fill" && resumeDetected)) {
+          message.resume = await getResumePayload();
+          if (!message.resume) notices.push("No saved CV found. Add one in your profile.");
+        }
+      } catch {
+        notices.push("Could not read the saved CV.");
+      }
+
+      const tab = await getActiveTab();
       if (request !== scanRequest.current) return;
-      if (activeTab?.id !== tabId) {
+      if (tab?.id !== scanned.tabId) {
         setNotice("Tab changed. Return to the application and try again.");
         return;
       }
-      const response = await chrome.tabs.sendMessage(
-        tabId, { type: nextAction === "review" ? "REVIEW_FIELDS" : "AUTOFILL_FIELDS", predictions }, target,
-      );
-      if (request !== scanRequest.current) return;
-      if (response.error) {
-        setNotice(response.error);
+      if (nextAction === "attach" && !message.resume) {
+        setNotice(notices.join(" "));
         return;
       }
+
+      const response: ExtensionResponse = await chrome.tabs.sendMessage(scanned.tabId, message, target);
+      if (request !== scanRequest.current) return;
+      if (response.error || !Array.isArray(response.fields)) {
+        setNotice(response.error ?? "Could not read the application fields.");
+        return;
+      }
+
+      scanned.predictions = message.predictions ?? {};
       setDetectedCount(response.fields.length);
       setFields(response.fields);
+      setResumeDetected(Boolean(response.resumeDetected));
+
+      if (response.resumeError) notices.push(response.resumeError);
+      if (response.resumeAttached) notices.push("CV attached.");
+      if (response.focused) notices.push("Moved to the next empty field on the application.");
+      setNotice(notices.join(" "));
+
       if (nextAction === "fill") {
-        resultDocument.current = { tabId, documentId: injection.documentId, predictions };
         setAnswerSaved(false);
         setCompleted(true);
       }
     } catch {
       if (request === scanRequest.current) setNotice("Could not access this form. Reopen the panel on the form tab.");
-    } finally {
-      setAction(null);
-    }
-  };
-
-  const reviewRemaining = async (): Promise<void> => {
-    const result = resultDocument.current;
-    if (action || !result) return;
-    const request = scanRequest.current;
-    setAction("focus");
-    setNotice("");
-
-    try {
-      const tab = await getActiveTab();
-      if (request !== scanRequest.current) return;
-      if (tab?.id !== result.tabId) {
-        setNotice("Return to the application tab to review its fields.");
-        return;
-      }
-      const response = await chrome.tabs.sendMessage(
-        result.tabId,
-        { type: "FOCUS_REMAINING", predictions: result.predictions },
-        { documentId: result.documentId },
-      );
-      if (request !== scanRequest.current) return;
-      if (response.error) {
-        setNotice(response.error);
-        return;
-      }
-      setFields(response.fields);
-      setNotice(response.focused ? "Moved to the next empty field on the application." : "");
-    } catch {
-      if (request === scanRequest.current) setNotice("Could not review this form. Rescan the application tab.");
     } finally {
       setAction(null);
     }
@@ -220,10 +225,12 @@ export default function Popup() {
           fields={fields}
           action={action}
           completed={completed}
+          resumeDetected={resumeDetected}
           notice={notice}
           onAutofill={() => { void handleAction("fill"); }}
           onRescan={() => { void handleAction("review"); }}
-          onReviewRemaining={() => { void reviewRemaining(); }}
+          onReviewRemaining={() => { void handleAction("focus"); }}
+          onAttachResume={() => { void handleAction("attach"); }}
         >
           {tabId !== null && <FactSuggestions activeTabId={tabId} onSaved={() => setAnswerSaved(true)} />}
         </DetectedFieldsPanel>

@@ -2,20 +2,25 @@ import type { ReactNode } from "react";
 import type { ApplicationDetails } from "../content/application-details";
 import type { FieldReview } from "../content/content";
 
+export type PanelAction = "review" | "fill" | "focus" | "attach";
+
 interface DetectedFieldsPanelProps {
   application?: ApplicationDetails;
   fields: FieldReview[];
-  action: "review" | "fill" | "focus" | null;
+  action: PanelAction | null;
+  resumeDetected: boolean;
   completed: boolean;
   notice: string;
   onAutofill: () => void;
   onRescan: () => void;
   onReviewRemaining: () => void;
+  onAttachResume: () => void;
   children: ReactNode;
 }
 
 export function DetectedFieldsPanel({
-  application, fields, action, completed, notice, onAutofill, onRescan, onReviewRemaining, children,
+  application, fields, action, completed, resumeDetected, notice, onAutofill, onRescan,
+  onReviewRemaining, onAttachResume, children,
 }: DetectedFieldsPanelProps) {
   const context = [application?.title, application?.company].filter(Boolean).join(" · ");
   const recognized = fields.filter(field => field.recognized).length;
@@ -90,6 +95,11 @@ export function DetectedFieldsPanel({
             {action === "review" ? "Rescanning…" : "Rescan"}
           </button>
         </div>
+      )}
+      {resumeDetected && (
+        <button className="panel-button detected-rescan" type="button" onClick={onAttachResume} disabled={action !== null}>
+          {action === "attach" ? "Attaching CV…" : "Attach CV"}
+        </button>
       )}
       {notice && <p className="application-notice" role="status">{notice}</p>}
       <div className="application-suggestions">{children}</div>
