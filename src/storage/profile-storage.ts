@@ -11,7 +11,7 @@ import { sortByLatest } from "../utils/sortByLatest";
 const PROFILE_STORAGE_KEY = "userProfile";
 
 type StoredExperience = Omit<ExperienceEntry, "current"> & { current?: boolean };
-type StoredEducation = Partial<EducationEntry>;
+type StoredEducation = Partial<EducationEntry> & { courseDuration?: string };
 
 interface StoredProfile extends Partial<Omit<UserProfile, "skills" | "education" | "experience">> {
   skills?: string[];
@@ -49,7 +49,20 @@ export async function getProfile(): Promise<UserProfile | null> {
     ...createEmptyProfile(),
     ...storedProfile,
     links: { ...createEmptyProfile().links, ...storedProfile.links },
-    education: educationEntries.map(entry => ({ ...createEducationEntry(), ...entry })),
+    education: educationEntries.map(entry => {
+      const { courseDuration: legacyDurationMonths, ...savedEntry } = entry;
+      const legacyMonths = Number(legacyDurationMonths);
+      const courseDurationYears = entry.courseDurationYears ??
+        (Number.isFinite(legacyMonths) && legacyMonths > 0
+          ? String(Math.round((legacyMonths / 12) * 100) / 100)
+          : "");
+
+      return {
+        ...createEducationEntry(),
+        ...savedEntry,
+        courseDurationYears,
+      };
+    }),
     experience: experienceEntries.map(entry => ({ ...createExperienceEntry(), ...entry })),
     skills: new Set(storedProfile.skills),
   };

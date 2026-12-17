@@ -14,6 +14,39 @@ const degreeOptions = [
   "Professional degree",
 ];
 
+const degreeNameOptions = [
+  "B.A.",
+  "B.Arch.",
+  "B.Com.",
+  "B.Des.",
+  "B.Ed.",
+  "B.Pharm.",
+  "B.Sc.",
+  "B.Tech.",
+  "BBA",
+  "BCA",
+  "BDS",
+  "B.E.",
+  "LL.B.",
+  "M.A.",
+  "M.Arch.",
+  "M.Com.",
+  "M.Des.",
+  "M.Ed.",
+  "M.Pharm.",
+  "M.Sc.",
+  "M.Tech.",
+  "MBA",
+  "MBBS",
+  "MCA",
+  "M.E.",
+  "M.D.",
+  "LL.M.",
+  "Ph.D.",
+  "Diploma",
+  "Other",
+];
+
 interface EducationInformationProps {
   education: EducationEntry;
   onChange: (education: EducationEntry) => void;
@@ -22,6 +55,7 @@ interface EducationInformationProps {
 export function EducationInformation({ education, onChange }: EducationInformationProps) {
   const id = useId();
   const degreeIsPreset = degreeOptions.includes(education.degree);
+  const degreeNameIsPreset = degreeNameOptions.includes(education.degreeName);
   const endDateMin = nextDate(education.startDate);
   const startDateMax = previousDate(education.endDate);
 
@@ -29,22 +63,22 @@ export function EducationInformation({ education, onChange }: EducationInformati
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <Input
         id={`${id}-institution`}
-        label="Institution"
+        label="School or university"
         value={education.institution}
         onChange={event => onChange({ ...education, institution: event.target.value })}
       />
       <div>
         <label htmlFor={`${id}-degree`} className="mb-1.5 block text-sm font-medium text-[#252923]">
-          Degree
+          Degree level
         </label>
         <select
           id={`${id}-degree`}
+          className="profile-select"
           value={degreeIsPreset ? education.degree : education.degree ? "Other" : ""}
           onChange={event => onChange({
             ...education,
             degree: event.target.value === "Other" ? "Other" : event.target.value,
           })}
-          className="w-full rounded-lg border border-[#E8E6DE] bg-white px-3 py-2.5 text-sm text-[#252923] outline-none focus:border-[#286747] focus:ring-2 focus:ring-[#286747]/10"
         >
           <option value="">Select a degree</option>
           {degreeOptions.map(degree => <option key={degree} value={degree}>{degree}</option>)}
@@ -56,6 +90,39 @@ export function EducationInformation({ education, onChange }: EducationInformati
             label="Enter degree"
             value={education.degree === "Other" ? "" : education.degree}
             onChange={event => onChange({ ...education, degree: event.target.value })}
+          />
+        )}
+      </div>
+      <div>
+        <label htmlFor={`${id}-degreeName`} className="mb-1.5 block text-sm font-medium text-[#252923]">
+          Name of degree
+        </label>
+        <select
+          id={`${id}-degreeName`}
+          className="profile-select"
+          value={degreeNameIsPreset ? education.degreeName : education.degreeName ? "Other" : ""}
+          onChange={event => onChange({
+            ...education,
+            degreeName: event.target.value,
+          })}
+        >
+          <option value="">Select a degree or course</option>
+          {degreeNameOptions.map(degree => <option key={degree} value={degree}>{degree}</option>)}
+        </select>
+        {education.degreeName === "Other" && (
+          <Input
+            id={`${id}-custom-degreeName`}
+            label="Enter degree or course name"
+            value=""
+            onChange={event => onChange({ ...education, degreeName: event.target.value })}
+          />
+        )}
+        {!degreeNameIsPreset && education.degreeName !== "" && education.degreeName !== "Other" && (
+          <Input
+            id={`${id}-custom-degreeName`}
+            label="Enter degree or course name"
+            value={education.degreeName}
+            onChange={event => onChange({ ...education, degreeName: event.target.value })}
           />
         )}
       </div>
@@ -84,23 +151,25 @@ export function EducationInformation({ education, onChange }: EducationInformati
       />
       <Input
         id={`${id}-cgpa`}
-        label="CGPA / GPA (optional)"
+        label="GPA / CGPA (out of 10)"
         type="number"
         min="0"
-        step="any"
-        placeholder="e.g. 3.8 or 8.5"
+        max="10"
+        step="0.01"
+        placeholder="e.g. 8.5"
         value={education.cgpa}
         onChange={event => onChange({ ...education, cgpa: event.target.value })}
       />
       <Input
-        id={`${id}-courseDuration`}
-        label="Course duration in months (optional)"
+        id={`${id}-courseDurationYears`}
+        label="Course duration (years, optional)"
         type="number"
-        min="1"
-        step="1"
-        placeholder="e.g. 48"
-        value={education.courseDuration}
-        onChange={event => onChange({ ...education, courseDuration: event.target.value })}
+        min="0.5"
+        max="20"
+        step="0.5"
+        placeholder="e.g. 4"
+        value={education.courseDurationYears}
+        onChange={event => onChange({ ...education, courseDurationYears: event.target.value })}
       />
     </div>
   );

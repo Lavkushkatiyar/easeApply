@@ -1,11 +1,12 @@
 export interface EducationEntry {
   institution: string;
   degree: string;
+  degreeName: string;
   startDate: string;
   endDate: string;
   fieldOfStudy: string;
   cgpa: string;
-  courseDuration: string;
+  courseDurationYears: string;
 }
 
 export interface ProjectEntry {
@@ -66,11 +67,12 @@ export interface UserProfile {
 export const createEducationEntry = (): EducationEntry => ({
   institution: "",
   degree: "",
+  degreeName: "",
   startDate: "",
   endDate: "",
   fieldOfStudy: "",
   cgpa: "",
-  courseDuration: "",
+  courseDurationYears: "",
 });
 
 export const createExperienceEntry = (): ExperienceEntry => ({

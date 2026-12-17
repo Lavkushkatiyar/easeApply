@@ -25,7 +25,7 @@ function mockStorage(context, saved) {
 test("loads legacy single-entry profiles and supplies missing defaults", async context => {
   mockStorage(context, {
     firstName: "Sam",
-    education: { institution: "College" },
+    education: { institution: "College", courseDuration: "48" },
     experience: { company: "Studio", responsibilities: ["Design"] },
     skills: ["JS", "JS"],
   });
@@ -35,6 +35,7 @@ test("loads legacy single-entry profiles and supplies missing defaults", async c
   assert.deepEqual(profile.education, [{
     ...createEducationEntry(),
     institution: "College",
+    courseDurationYears: "4",
   }]);
   assert.deepEqual(profile.experience, [{
     ...createExperienceEntry(), company: "Studio", responsibilities: ["Design"],
