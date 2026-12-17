@@ -282,6 +282,23 @@
   box-shadow: 0 0 0 3px #407c6021, inset 0 1px 2px #202b2508;
 }
 
+.profile-skill-suggestion {
+  min-height: 36px;
+  border: 1px solid #e2dfd5;
+  border-radius: 999px;
+  padding: 6px 12px;
+  background: linear-gradient(145deg, #fffdf8, #f2f0e9);
+  color: var(--profile-green);
+  box-shadow: 3px 3px 7px #26372a13, -2px -2px 6px #ffffffcc, inset 0 1px #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.profile-skill-suggestion:hover {
+  transform: translateY(-1px);
+  box-shadow: 4px 5px 9px #26372a1a, -2px -2px 6px #ffffffcc, inset 0 1px #fff;
+}
+
 .profile-form .profile-card :is(input, textarea):focus {
   border-color: #407c60;
   background: #fffdf9;

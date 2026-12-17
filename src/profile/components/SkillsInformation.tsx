@@ -2,6 +2,21 @@ import { useState } from "react";
 import { Input } from "../../components/Input";
 import { canonicalSkill, skillKey, suggestSkills } from "../skills";
 
+const popularSkills = [
+  "Python",
+  "JavaScript",
+  "TypeScript",
+  "React",
+  "SQL",
+  "Java",
+  "Amazon Web Services",
+  "Docker",
+  "Git",
+  "Excel",
+  "Communication",
+  "Project Management",
+];
+
 interface SkillsInformationProps {
   skills: Set<string>;
   onSkillsChange: (skills: Set<string>) => void;
@@ -14,6 +29,9 @@ export function SkillsInformation({
   const [newSkill, setNewSkill] = useState("");
 
   const suggestions = suggestSkills(newSkill, skills);
+  const popular = popularSkills.filter(skill =>
+    ![...skills].some(selected => skillKey(selected) === skillKey(skill)),
+  );
 
   function addSkill(value: string) {
     const skill = canonicalSkill(value);
@@ -37,7 +55,7 @@ export function SkillsInformation({
       <div>
         <h2 className="text-lg font-semibold text-[#252923]">Skills</h2>
         <p className="mt-1 text-sm text-[#777C74]">
-          Choose a suggestion or add your own skill.
+          Select a popular skill or search for another one.
         </p>
       </div>
 
@@ -66,6 +84,25 @@ export function SkillsInformation({
           Add
         </button>
       </div>
+
+      {!newSkill.trim() && popular.length > 0 && (
+        <div>
+          <p className="mb-2 text-sm font-medium text-[#252923]">Popular skills</p>
+          <ul aria-label="Popular skills" className="flex flex-wrap gap-2">
+            {popular.map(skill => (
+              <li key={skill}>
+                <button
+                  type="button"
+                  onClick={() => addSkill(skill)}
+                  className="profile-skill-suggestion"
+                >
+                  + {skill}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {newSkill.trim() && suggestions.length > 0 && (
         <ul aria-label="Skill suggestions" className="flex flex-wrap gap-2">
