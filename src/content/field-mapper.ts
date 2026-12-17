@@ -37,6 +37,7 @@ export const createFieldMapping = (
     github: links.github,
     portfolio: links.portfolio,
     city: profile.city,
+    address: profile.address,
     region: profile.region,
     country: profile.country,
     postalCode: profile.postalCode,

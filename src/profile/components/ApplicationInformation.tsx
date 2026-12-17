@@ -2,6 +2,7 @@ import { Input } from "../../components/Input";
 import type { UserProfile } from "../profile.types";
 
 const fields = [
+  { key: "address", label: "Street address (optional)", placeholder: "Street, apartment, or unit" },
   { key: "city", label: "City" },
   { key: "region", label: "State or province" },
   { key: "country", label: "Country of residence" },

@@ -41,6 +41,7 @@ export interface UserProfile {
   lastName: string;
   email: string;
   phone: string;
+  address: string;
   city: string;
   region: string;
   country: string;
@@ -85,6 +86,7 @@ export const createEmptyProfile = (): UserProfile => ({
   lastName: "",
   email: "",
   phone: "",
+  address: "",
   city: "",
   region: "",
   country: "",

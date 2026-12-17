@@ -140,6 +140,7 @@ export const fieldDefinitions = {
     "Enter your mobile number",
     "What is your phone number?",
   ],
+  address: ["address", "street address", "home address", "mailing address", "residential address"],
   city: ["city", "city of residence", "current city"],
   region: ["state", "province", "state or province", "state province region"],
   country: ["country", "country of residence", "country region"],
