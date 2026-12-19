@@ -91,7 +91,7 @@ const fillInput = (
     return fillDate(element, value);
   }
 
-  if (element.type === "number") {
+  if (element.type === "number" || element.type === "month") {
     const candidate = element.cloneNode(false) as HTMLInputElement;
     candidate.value = value;
     return candidate.value !== "" && candidate.validity.valid && setFieldValue(element, value);

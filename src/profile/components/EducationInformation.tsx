@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { Input } from "../../components/Input";
 import type { EducationEntry } from "../profile.types";
-import { nextDate, previousDate } from "../../utils/date";
+import { nextDate, previousDate, profileDateProps } from "../../utils/date";
 
 const degreeOptions = [
   "High school diploma",
@@ -135,8 +135,7 @@ export function EducationInformation({ education, onChange }: EducationInformati
       <Input
         id={`${id}-startDate`}
         label="Start date"
-        type="date"
-        max={startDateMax}
+        {...profileDateProps(education.startDate, { max: startDateMax })}
         required={Boolean(education.endDate)}
         value={education.startDate}
         onChange={event => onChange({ ...education, startDate: event.target.value })}
@@ -144,8 +143,7 @@ export function EducationInformation({ education, onChange }: EducationInformati
       <Input
         id={`${id}-endDate`}
         label="End date (optional if ongoing)"
-        type="date"
-        min={endDateMin}
+        {...profileDateProps(education.endDate, { min: endDateMin })}
         value={education.endDate}
         onChange={event => onChange({ ...education, endDate: event.target.value })}
       />

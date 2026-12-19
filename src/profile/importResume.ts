@@ -3,11 +3,12 @@ import type { ResumeResult } from "../parser/resume-parser";
 
 const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
-// The form uses date inputs. Default missing months and days to January and the first.
+// Preserve year-only dates so a missing month cannot become January.
 function formDate(value = "") {
   const match = /^(?:([a-z]+)\s+)?(\d{4})$/i.exec(value);
   if (!match) return "";
-  const month = months.indexOf((match[1] ?? "jan").slice(0, 3).toLowerCase()) + 1;
+  if (!match[1]) return match[2];
+  const month = months.indexOf(match[1].slice(0, 3).toLowerCase()) + 1;
   return month ? `${match[2]}-${String(month).padStart(2, "0")}-01` : "";
 }
 

@@ -107,8 +107,17 @@ export const createRepeatableMappings = (
     certifications: profile.certifications.map(createCertificationMapping).filter(hasEntryData),
 });
 
+export function dateGroupLabel(group: Element): string {
+    const label = group.getAttribute("aria-label") || group.querySelector?.(":scope > legend")?.textContent || "";
+    return /^(from|to|start|end)( date)?$/.test(normalizeText(label)) ? label : "";
+}
+
 export const sectionContainer = (element: DetectedField["element"]): Element | null => {
-    return element.closest("fieldset, section, [role=group]") ??
+    const group = element.closest("fieldset, section, [role=group]");
+    if (group && dateGroupLabel(group)) {
+        return group.parentElement?.closest("fieldset, section, [role=group]") ?? group;
+    }
+    return group ??
         element.closest("form") ?? element.parentElement;
 }
 

@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { Input } from "../../components/Input";
 import type { ExperienceEntry } from "../profile.types";
-import { nextDate, previousDate } from "../../utils/date";
+import { nextDate, previousDate, profileDateProps } from "../../utils/date";
 
 const companySuggestions = [
   "Google",
@@ -61,8 +61,7 @@ export function ProfessionalExperience({ experience, onChange }: ProfessionalExp
       <Input
         id={`${id}-startDate`}
         label="Start date"
-        type="date"
-        max={startDateMax}
+        {...profileDateProps(experience.startDate, { max: startDateMax })}
         required={Boolean(experience.endDate)}
         value={experience.startDate}
         onChange={event => onChange({ ...experience, startDate: event.target.value })}
@@ -71,8 +70,7 @@ export function ProfessionalExperience({ experience, onChange }: ProfessionalExp
         <Input
           id={`${id}-endDate`}
           label="End date (optional if current)"
-          type="date"
-          min={endDateMin}
+          {...profileDateProps(experience.endDate, { min: endDateMin })}
           value={experience.endDate}
           onChange={event => onChange({ ...experience, endDate: event.target.value })}
         />

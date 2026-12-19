@@ -35,7 +35,7 @@ test("maps degree, responsibilities, partial dates and ongoing work into editabl
   assert.equal(draft.education[0].degree, "Bachelor's degree");
   assert.equal(draft.education[0].degreeName, "BCA");
   assert.equal(draft.education[0].fieldOfStudy, "Computing");
-  assert.equal(draft.education[0].startDate, "2020-01-01");
+  assert.equal(draft.education[0].startDate, "2020");
   assert.equal(draft.experience[0].startDate, "2024-10-01");
   assert.equal(draft.experience[0].current, true);
   assert.equal(draft.experience[0].endDate, "");
