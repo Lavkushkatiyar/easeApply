@@ -5,7 +5,8 @@ type ComboboxControl = HTMLInputElement | HTMLButtonElement;
 
 export const isCombobox = (element: HTMLElement): element is ComboboxControl =>
     (element instanceof HTMLInputElement || element instanceof HTMLButtonElement) &&
-    element.closest('[role="combobox"]') !== null;
+    (element.closest('[role="combobox"]') !== null ||
+        element instanceof HTMLButtonElement && element.getAttribute("aria-haspopup") === "listbox");
 
 export function getListbox(element: ComboboxControl): HTMLElement | undefined {
     const combobox = element.closest('[role="combobox"]');

@@ -20,6 +20,8 @@ export function observeFormChanges(notify: (newStep: boolean) => void) {
       notify(true);
     }
     if (changed || records.some(record =>
+      record.target.parentElement?.closest('button[aria-haspopup="listbox"]') ||
+      record.target instanceof Element && record.target.matches('button[aria-haspopup="listbox"]') ||
       [...record.addedNodes, ...record.removedNodes, ...(record.type === "attributes" ? [record.target] : [])]
         .some(node => node instanceof Element && (node.matches(controls) || node.querySelector(controls))),
     )) {
@@ -31,6 +33,11 @@ export function observeFormChanges(notify: (newStep: boolean) => void) {
     subtree: true, childList: true, characterData: true, attributes: true,
     attributeFilter: ["hidden", "aria-hidden", "aria-current", "data-automation-id", "disabled", "style", "class"],
   });
+  document.addEventListener("change", event => {
+    if (!event.isTrusted || !(event.target instanceof Element) || !event.target.matches(controls)) return;
+    clearTimeout(timer);
+    timer = window.setTimeout(() => notify(false), 180);
+  }, true);
   window.addEventListener("popstate", () => check());
   window.navigation?.addEventListener("navigatesuccess", () => check());
 }

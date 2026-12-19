@@ -1,3 +1,4 @@
+import { questionGroups } from "./question-groups";
 import { observeFormChanges } from "./form-changes";
 import {
   detectFormFields,
@@ -83,8 +84,10 @@ const mapAnswers = async (
   profile: Awaited<ReturnType<typeof getProfile>>,
   predictions?: Predictions,
 ): Promise<MappedField[]> => {
-  const answerFields = fields.filter(({ type }) => type !== "file");
-  const profileMapped = profile ? mapFields(answerFields, profile, predictions) : [];
+  const answerFields = questionGroups(fields).filter(group =>
+    group[0].type !== "file" && !(group.length > 1 && group.some(field => isFilled(field.element))),
+  ).flat();
+  const profileMapped = profile ? mapFields(answerFields.filter(field => !["checkbox", "radio"].includes(field.type)), profile, predictions) : [];
   const factMapped = await mapSavedFacts(getUnresolvedFields(answerFields, profileMapped));
   return [...profileMapped, ...factMapped];
 };
@@ -107,13 +110,14 @@ const summarizeFields = (
 ): ExtensionResponse => {
   const recognized = new Set(mappedFields.map(({ element }) => element));
   const resumeInput = availableResumeInput(fields);
+  const questions = questionGroups(fields);
   if (resumeInput && resumeAvailable) recognized.add(resumeInput);
   return {
-    detectedCount: fields.length,
+    detectedCount: questions.length,
     resumeDetected: Boolean(resumeInput),
-    fields: fields.map(({ element }) => ({
-      recognized: recognized.has(element),
-      filled: isFilled(element),
+    fields: questions.map(group => ({
+      recognized: group.some(({ element }) => recognized.has(element)),
+      filled: group.some(({ element }) => isFilled(element)),
     })),
   };
 };
@@ -153,8 +157,9 @@ const handleResumeUpload = async (message: ExtensionMessage): Promise<ExtensionR
 const focusRemaining = async (predictions?: Predictions): Promise<ExtensionResponse> => {
   const fields = detectApplicationFields();
   const active = lastReviewedField ?? document.activeElement;
-  const previousIndex = fields.findIndex(({ element }) => element === active);
-  const ordered = [...fields.slice(previousIndex + 1), ...fields.slice(0, previousIndex + 1)];
+  const targets = questionGroups(fields).filter(group => !group.some(field => isFilled(field.element))).map(group => group[0]);
+  const previousIndex = targets.findIndex(({ element }) => element === active);
+  const ordered = [...targets.slice(previousIndex + 1), ...targets.slice(0, previousIndex + 1)];
   lastReviewedField = undefined;
 
   for (const { element } of ordered) {
@@ -183,7 +188,7 @@ const handleAutofill = async (message: ExtensionMessage): Promise<ExtensionRespo
   lastReviewedField = undefined;
   const comboboxes = new Set(fields.filter(field => field.isCombobox).map(field => field.element));
   const filledCount = await autofillFields(mappedFields, element => {
-    if (comboboxes.has(element) && !hasFieldValue(element)) filledComboboxes.add(element);
+    if (!(element instanceof HTMLButtonElement) && comboboxes.has(element) && !hasFieldValue(element)) filledComboboxes.add(element);
   });
 
   const resumeResult = message.resume && detectResumeInputs(fields).length
@@ -219,7 +224,7 @@ const handleMessage = (
     const fields = detectApplicationFields();
 
     sendResponse({
-      detectedCount: fields.length,
+      detectedCount: questionGroups(fields).length,
       application: fields.length ? detectApplicationDetails() : undefined,
       resumeDetected: Boolean(availableResumeInput(fields)),
     });

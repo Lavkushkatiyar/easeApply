@@ -11,6 +11,10 @@ const isChoiceInput = (element: HTMLInputElement): boolean =>
   ["radio", "checkbox"].includes(element.type);
 
 export const hasFieldValue = (element: FormElement): boolean => {
+  if (element instanceof HTMLButtonElement && isCombobox(element)) {
+    const text = element.innerText.trim();
+    return Boolean(text) && !/^select( one)?(…|\.\.\.)?$/i.test(text);
+  }
   if (element instanceof HTMLSelectElement && element.multiple) {
     return Array.from(element.selectedOptions).some(option => option.value !== "");
   }
