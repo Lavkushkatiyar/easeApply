@@ -31,6 +31,29 @@ async function run() {
     await form.bringToFront();
     await panel.getByText("1 field detected").waitFor();
     assert.equal(context.pages().length, 3);
+    const click = text => panel.getByRole("button", { name: text, exact: true }).click();
+    const see = text => panel.getByText(text, { exact: true }).first().waitFor();
+    const step = html => form.locator("main").evaluate((root, content) => { root.innerHTML = content; }, html);
+    await click("Start Application");
+    await click("Autofill");
+    await see("1 of 1 field filled");
+    await profile.bringToFront();
+    await see("Can’t scan this tab");
+    await form.bringToFront();
+    await see("1 of 1 field filled");
+    await step('<h1>Experience</h1><section data-automation-id="applyFlowMyExpPage"></section>');
+    await see("No application detected");
+    await form.locator("section").evaluate(root => { root.innerHTML = "<input><input>"; });
+    await see("2 fields detected");
+    await click("Start Application");
+    await see("Rescan");
+    await form.locator("section").evaluate(root => root.append(document.createElement("input")));
+    await see("3 fields detected");
+    await see("Rescan");
+    await step("<h1>Questions</h1><textarea></textarea>");
+    await see("1 field detected");
+    await step("<h1>Information</h1><input><input>");
+    await see("2 fields detected");
   } finally {
     await context.close();
   }

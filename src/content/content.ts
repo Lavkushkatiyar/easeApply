@@ -1,3 +1,4 @@
+import { observeFormChanges } from "./form-changes";
 import {
   detectFormFields,
   type DetectedField,
@@ -268,5 +269,9 @@ const handleMessage = (
 
 if (!window.applyEaseInitialized) {
   chrome.runtime.onMessage.addListener(handleMessage);
+  observeFormChanges(newStep => {
+    if (newStep) lastReviewedField = undefined;
+    void chrome.runtime.sendMessage({ type: "FORM_CHANGED", newStep }).catch(() => undefined);
+  });
   window.applyEaseInitialized = true;
 }
