@@ -41,6 +41,7 @@ export default function Popup() {
 
   const [scanStatus, setScanStatus] = useState<ScanStatus>("scanning");
   const [profileStatus, setProfileStatus] = useState<ProfileStatus>("Checking…");
+  const openedSetup = useRef(false);
   const scanRequest = useRef(0);
   const scannedDocument = useRef<{ tabId: number; documentId: string; predictions: Predictions } | null>(null);
 
@@ -112,6 +113,14 @@ export default function Popup() {
         if (current !== request) return;
         const ready = profile?.firstName.trim() && profile.lastName.trim() && profile.email.trim();
         setProfileStatus(ready ? "Ready" : "Needs setup");
+        if (!ready && !openedSetup.current) {
+          openedSetup.current = true;
+          const url = chrome.runtime.getURL("profile/index.html");
+          const existing = await chrome.tabs.query({ currentWindow: true, url });
+          if (current !== request) return;
+          if (existing[0]?.id !== undefined) await chrome.tabs.update(existing[0].id, { active: true });
+          else await chrome.tabs.create({ url });
+        }
       } catch {
         if (current === request) setProfileStatus("Unavailable");
       }
@@ -213,7 +222,7 @@ export default function Popup() {
 
   return (
     <PanelShell note={panelNote}>
-      {scanStatus !== "ready" || detectedCount === 0 ? (
+      {profileStatus !== "Ready" || scanStatus !== "ready" || detectedCount === 0 ? (
         <IdlePanel
           scanStatus={scanStatus}
           profileStatus={profileStatus}
