@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import type { ApplicationDetails } from "../content/application-details";
 import type { FieldReview } from "../content/content";
 
@@ -15,12 +14,11 @@ interface DetectedFieldsPanelProps {
   onRescan: () => void;
   onReviewRemaining: () => void;
   onAttachResume: () => void;
-  children: ReactNode;
 }
 
 export function DetectedFieldsPanel({
   application, fields, action, completed, resumeDetected, notice, onAutofill, onRescan,
-  onReviewRemaining, onAttachResume, children,
+  onReviewRemaining, onAttachResume,
 }: DetectedFieldsPanelProps) {
   const context = [application?.title, application?.company].filter(Boolean).join(" · ");
   const recognized = fields.filter(field => field.recognized).length;
@@ -104,7 +102,6 @@ export function DetectedFieldsPanel({
         </button>
       )}
       {notice && <p className="application-notice" role="status">{notice}</p>}
-      <div className="application-suggestions">{children}</div>
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { getListbox, isCombobox, waitForValue } from "./combobox";
 import type { DetectedField } from "./field-detector";
 import type { FactAnswer } from "../storage/fact-storage";
 
@@ -6,24 +7,8 @@ export interface FactSuggestion {
     answer: FactAnswer;
 }
 
-const controlsListbox = (
-    field: DetectedField,
-    listbox: Element,
-): boolean => {
-    const { element } = field;
-    const combobox = element.closest('[role="combobox"]');
-
-    const controls =
-        element.getAttribute("aria-controls") ??
-        combobox?.getAttribute("aria-controls") ??
-        "";
-
-    return Boolean(
-        listbox.id && controls.split(/\s+/).includes(listbox.id),
-    );
-};
 export const BLOCKED_QUESTIONS =
-    /\b(password|passcode|otp|pin|aadhaar|passport|bank account|cvv)\b/i;
+    /\b(password|passcode|otp|pin|aadhaar|passport|bank account|cvv|security code|credit card|social security|ssn|one[- ]time code)\b/i;
 
 let captureController: AbortController | undefined;
 
@@ -60,7 +45,7 @@ const getSelectedChoices = (
 ): string[] => {
     const group = getChoiceGroup(element);
 
-    if (!group || !element.name) {
+    if (!group) {
         return [];
     }
 
@@ -78,18 +63,13 @@ const getSelectedChoices = (
         .map(getChoiceLabel);
 };
 
-
-
 const registerComboboxCapture = (
-    fields: DetectedField[],
+    getFields: () => DetectedField[],
     onSuggestion: (suggestion: FactSuggestion) => void,
     signal: AbortSignal,
 ): void => {
-    const comboboxes = fields.filter(
-        (field) => field.isCombobox,
-    );
-
-    document.addEventListener("click", (event) => {
+    const captureSelection = (event: MouseEvent | KeyboardEvent) => {
+        if (event instanceof KeyboardEvent && !["Enter", " "].includes(event.key)) return;
         if (
             !event.isTrusted ||
             !(event.target instanceof Element)
@@ -98,23 +78,14 @@ const registerComboboxCapture = (
         }
 
         const option = event.target.closest('[role="option"]');
-        const listbox = option?.closest('[role="listbox"]');
+        const listbox = event.target.closest('[role="listbox"]');
+        const trigger = event instanceof KeyboardEvent && event.target.closest('button[aria-haspopup="listbox"]');
+        if ((!listbox && !trigger) || option?.getAttribute("aria-disabled") === "true") return;
 
-        if (!option || !listbox) {
-            return;
-        }
-
-        if (option.getAttribute("aria-disabled") === "true") {
-            return;
-        }
-
-        const field = comboboxes.find(
-            (field) => controlsListbox(field, listbox),
+        const field = getFields().find(({ element, isCombobox: combo }) =>
+            combo && isCombobox(element) && (element === trigger || (listbox && getListbox(element) === listbox)),
         );
-
-        if (!field) {
-            return;
-        }
+        if (!field) return;
 
         const question = getFactQuestion(field);
 
@@ -122,16 +93,26 @@ const registerComboboxCapture = (
             return;
         }
 
+        const button = field.element instanceof HTMLButtonElement ? field.element : undefined;
+        const isMultiple = listbox?.getAttribute("aria-multiselectable") === "true";
+        if (button && !isMultiple) {
+            // A click can be rejected. Only suggest the value the portal displays.
+            const previous = button.innerText.trim();
+            void waitForValue(button, () => {
+                const value = button.innerText.trim();
+                return button.isConnected && value && value !== previous ? value : undefined;
+            }, 600).then(answer => {
+                if (!signal.aborted && answer) {
+                    onSuggestion({ question, answer: /^select( one)?(…|\.\.\.)?$/i.test(answer) ? "" : answer });
+                }
+            });
+            return;
+        }
+
+        if (!option) return;
         const optionText = option.textContent?.trim() ?? "";
-
-        const isMultiple =
-            listbox.getAttribute("aria-multiselectable") === "true";
-
         setTimeout(() => {
-            if (signal.aborted) {
-                return;
-            }
-
+            if (signal.aborted) return;
             const answer = isMultiple
                 ? Array.from(
                     listbox.querySelectorAll(
@@ -143,7 +124,9 @@ const registerComboboxCapture = (
 
             onSuggestion({ question, answer });
         }, 0);
-    }, { capture: true, signal });
+    };
+    document.addEventListener("click", captureSelection, { capture: true, signal });
+    document.addEventListener("keydown", captureSelection, { capture: true, signal });
 };
 
 export const getFactQuestion = (
@@ -158,7 +141,9 @@ export const getFactQuestion = (
         return getGroupQuestion(element);
     }
 
-    return getLabel(field);
+    const label = getLabel(field);
+    if (/^(month|year|mm|yyyy)$/i.test(label) || ["month", "date"].includes(field.type)) return "";
+    return label;
 };
 
 const readAnswer = (
@@ -203,20 +188,16 @@ export const stopFactCapture = (): void => {
 };
 
 export const startFactCapture = (
-    unresolvedFields: DetectedField[],
+    getFields: () => DetectedField[],
     onSuggestion: (suggestion: FactSuggestion) => void,
 ): void => {
     stopFactCapture();
 
     captureController = new AbortController();
     registerComboboxCapture(
-        unresolvedFields,
+        getFields,
         onSuggestion,
         captureController.signal,
-    );
-
-    const fields = new Map<EventTarget, DetectedField>(
-        unresolvedFields.map((field) => [field.element, field]),
     );
 
     document.addEventListener(
@@ -226,7 +207,7 @@ export const startFactCapture = (
                 return;
             }
 
-            const field = fields.get(event.target);
+            const field = getFields().find(item => item.element === event.target);
 
             if (!field || field.isCombobox) {
                 return;
@@ -246,6 +227,6 @@ export const startFactCapture = (
 
             onSuggestion({ question, answer });
         },
-        { signal: captureController.signal },
+        { capture: true, signal: captureController.signal },
     );
 };

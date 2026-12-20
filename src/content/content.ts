@@ -122,10 +122,27 @@ const summarizeFields = (
   };
 };
 
+// Review may be the only action available on an entirely unfamiliar form.
+// Resolve controls at the trusted event, before the portal can replace them.
+const captureManualAnswers = (profile: NonNullable<Awaited<ReturnType<typeof getProfile>>>, predictions?: Predictions) => {
+  startFactCapture(() => {
+    const current = detectApplicationFields().filter(({ element, type }) =>
+      type !== "file" && !element.matches('[autocomplete~="one-time-code"], [autocomplete*="password"], [autocomplete*="cc-"]'),
+    );
+    const profileAnswers = mapFields(
+      current.filter(field => !["checkbox", "radio"].includes(field.type)), profile, predictions,
+    );
+    return getUnresolvedFields(current, profileAnswers);
+  }, suggestion => {
+    void chrome.runtime.sendMessage({ type: "FACT_SUGGESTION", suggestion }).catch(() => undefined);
+  });
+};
+
 const handleFieldReview = async (message: ExtensionMessage): Promise<ExtensionResponse> => {
   const fields = detectApplicationFields();
   const profile = await getProfile();
   const mappedFields = await mapAnswers(fields, profile, message.predictions);
+  if (profile) captureManualAnswers(profile, message.predictions);
   return summarizeFields(fields, mappedFields, message.resumeAvailable);
 };
 
@@ -195,17 +212,7 @@ const handleAutofill = async (message: ExtensionMessage): Promise<ExtensionRespo
     ? attachApplicationResume(message.resume, fields)
     : undefined;
 
-  const unresolvedFields = getUnresolvedFields(
-    fields.filter(({ type }) => type !== "file"),
-    mappedFields,
-  );
-
-  startFactCapture(unresolvedFields, (suggestion) => {
-    void chrome.runtime.sendMessage({
-      type: "FACT_SUGGESTION",
-      suggestion,
-    }).catch(() => undefined);
-  });
+  captureManualAnswers(profile, message.predictions);
 
   return {
     ...summarizeFields(fields, mappedFields, Boolean(message.resume)),
