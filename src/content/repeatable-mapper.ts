@@ -116,10 +116,17 @@ function dateGroupLabel(group: Element): string {
 // workExperience-2--startDate-dateSectionMonth-input.
 function workdayRecord(element: DetectedField["element"]) {
     const row = element.closest('[data-automation-id^="workExperience-"], [data-automation-id^="education-"]');
-    const pattern = /^(workExperience|education)-([1-9]\d*)(?:--|$)/;
+    const pattern = /^(workExperience|education)-(\d+)(?:--|$)/;
     const match = pattern.exec(element.id) ?? pattern.exec(row?.getAttribute("data-automation-id") ?? "");
     if (!match) return;
-    return { row, name: normalizeText(match[1]), index: Number(match[2]) - 1 };
+    // Generated identifiers can be sparse or zero-based. Only a displayed
+    // record number denotes a profile position. Otherwise use form order.
+    const name = normalizeText(match[1]);
+    const heading = row?.querySelector('legend, h1, h2, h3, h4, h5, h6, [role="heading"]');
+    const title = normalizeText(heading?.textContent ?? row?.getAttribute("aria-label") ?? "");
+    const number = /^(work experience|education) ([1-9]\d*)$/.exec(title);
+    const index = number?.[1] === name ? Number(number[2]) - 1 : undefined;
+    return { row, name, index, id: match[2] };
 }
 
 export const sectionContainer = (element: DetectedField["element"]): Element | null => {
@@ -174,7 +181,7 @@ export const mapRepeatableFields = (
     recognize: FieldRecognizer,
 ): Map<DetectedField, string | undefined> => {
     const values = new Map<DetectedField, string | undefined>();
-    const forms = new Map<Element | Document, Map<SectionType, Map<Element, number>>>();
+    const forms = new Map<Element | Document, Map<SectionType, Map<Element | string, number>>>();
 
     for (const field of fields) {
         const section = getSectionType(field.element);
@@ -186,12 +193,14 @@ export const mapRepeatableFields = (
         if (!key || !entries.length || !Object.hasOwn(entries[0], key)) continue;
 
         const form = field.element.closest("form") ?? field.element.ownerDocument;
-        const formSections = forms.get(form) ?? new Map<SectionType, Map<Element, number>>();
+        const formSections = forms.get(form) ?? new Map<SectionType, Map<Element | string, number>>();
         forms.set(form, formSections);
-        const groups = formSections.get(section) ?? new Map<Element, number>();
+        const groups = formSections.get(section) ?? new Map<Element | string, number>();
         formSections.set(section, groups);
-        const index = workdayRecord(field.element)?.index ?? groups.get(container) ?? groups.size;
-        groups.set(container, index);
+        const record = workdayRecord(field.element);
+        const identity = record?.row ?? record?.id ?? container;
+        const index = groups.get(identity) ?? record?.index ?? groups.size;
+        groups.set(identity, index);
         values.set(field, entries[index]?.[key]);
     }
 
