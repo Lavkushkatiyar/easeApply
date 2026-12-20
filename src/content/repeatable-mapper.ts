@@ -23,12 +23,16 @@ const sectionAliases: Record<
     education: {
         "start date": "educationStart",
         "end date": "educationEnd",
+        "from": "educationStart",
+        "to": "educationEnd",
         "name": "university",
     },
 
     experience: {
         "start date": "employmentStart",
         "end date": "employmentEnd",
+        "from": "employmentStart",
+        "to": "employmentEnd",
         "title": "jobTitle",
         "description": "responsibilities",
     },
@@ -39,6 +43,8 @@ const sectionAliases: Record<
         "description": "projectDescription",
         "start date": "projectStart",
         "end date": "projectEnd",
+        "from": "projectStart",
+        "to": "projectEnd",
         "technologies": "projectTechnologies",
         "github": "projectGithub",
         "url": "projectLiveUrl",
@@ -107,12 +113,31 @@ export const createRepeatableMappings = (
     certifications: profile.certifications.map(createCertificationMapping).filter(hasEntryData),
 });
 
-export function dateGroupLabel(group: Element): string {
+function dateGroupLabel(group: Element): string {
     const label = group.getAttribute("aria-label") || group.querySelector?.(":scope > legend")?.textContent || "";
     return /^(from|to|start|end)( date)?$/.test(normalizeText(label)) ? label : "";
 }
 
+// Some layouts put the record number on the input ID only, e.g.
+// workExperience-2--startDate-dateSectionMonth-input.
+function workdayRecord(element: DetectedField["element"]) {
+    const row = element.closest('[data-automation-id^="workExperience-"], [data-automation-id^="education-"]');
+    const pattern = /^(workExperience|education)-(\d+)(?:--|$)/;
+    const match = pattern.exec(element.id) ?? pattern.exec(row?.getAttribute("data-automation-id") ?? "");
+    if (!match) return;
+    // Generated identifiers can be sparse or zero-based. Only a displayed
+    // record number denotes a profile position. Otherwise use form order.
+    const name = normalizeText(match[1]);
+    const heading = row?.querySelector('legend, h1, h2, h3, h4, h5, h6, [role="heading"]');
+    const title = normalizeText(heading?.textContent ?? row?.getAttribute("aria-label") ?? "");
+    const number = /^(work experience|education) ([1-9]\d*)$/.exec(title);
+    const index = number?.[1] === name ? Number(number[2]) - 1 : undefined;
+    return { row, name, index, id: match[2] };
+}
+
 export const sectionContainer = (element: DetectedField["element"]): Element | null => {
+    const record = workdayRecord(element);
+    if (record?.row) return record.row;
     const group = element.closest("fieldset, section, [role=group]");
     if (group && dateGroupLabel(group)) {
         return group.parentElement?.closest("fieldset, section, [role=group]") ?? group;
@@ -122,6 +147,8 @@ export const sectionContainer = (element: DetectedField["element"]): Element | n
 }
 
 export function sectionName(element: DetectedField["element"]): string {
+    const record = workdayRecord(element);
+    if (record) return record.name;
     const container = sectionContainer(element);
     if (!container) return "";
     const title = container.getAttribute("aria-label");
@@ -160,7 +187,7 @@ export const mapRepeatableFields = (
     recognize: FieldRecognizer,
 ): Map<DetectedField, string | undefined> => {
     const values = new Map<DetectedField, string | undefined>();
-    const forms = new Map<Element | Document, Map<SectionType, Map<Element, number>>>();
+    const forms = new Map<Element | Document, Map<SectionType, Map<Element | string, number>>>();
 
     for (const field of fields) {
         const section = getSectionType(field.element);
@@ -172,12 +199,14 @@ export const mapRepeatableFields = (
         if (!key || !entries.length || !Object.hasOwn(entries[0], key)) continue;
 
         const form = field.element.closest("form") ?? field.element.ownerDocument;
-        const formSections = forms.get(form) ?? new Map<SectionType, Map<Element, number>>();
+        const formSections = forms.get(form) ?? new Map<SectionType, Map<Element | string, number>>();
         forms.set(form, formSections);
-        const groups = formSections.get(section) ?? new Map<Element, number>();
+        const groups = formSections.get(section) ?? new Map<Element | string, number>();
         formSections.set(section, groups);
-        const index = groups.get(container) ?? groups.size;
-        groups.set(container, index);
+        const record = workdayRecord(field.element);
+        const identity = record?.row ?? record?.id ?? container;
+        const index = groups.get(identity) ?? record?.index ?? groups.size;
+        groups.set(identity, index);
         values.set(field, entries[index]?.[key]);
     }
 

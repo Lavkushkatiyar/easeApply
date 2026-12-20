@@ -1,4 +1,5 @@
 import { getListbox, isCombobox, waitForValue } from "./combobox";
+import { dateControl, datePart } from "./date-controls";
 import type { DetectedField } from "./field-detector";
 import type { FactAnswer } from "../storage/fact-storage";
 
@@ -157,8 +158,9 @@ export const getFactQuestion = (
         return getGroupQuestion(element);
     }
 
+    // Record-specific date fragments must never be learned or replayed as global facts.
     const label = getLabel(field);
-    if (/^(month|year|mm|yyyy)$/i.test(label) || ["month", "date"].includes(field.type)) return "";
+    if (datePart(element, label) || dateControl(field, label) || ["date", "month"].includes(field.type)) return "";
     return label;
 };
 

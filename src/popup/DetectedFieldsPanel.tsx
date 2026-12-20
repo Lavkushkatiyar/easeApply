@@ -24,7 +24,8 @@ export function DetectedFieldsPanel({
   const recognized = fields.filter(field => field.recognized).length;
   const filled = fields.filter(field => field.filled).length;
   const remaining = fields.length - filled;
-  const ready = fields.filter(field => field.recognized && !field.filled).length;
+  const fillable = fields.filter(field => field.recognized && !field.filled).length;
+  const canFill = fillable > 0;
 
   return (
     <section className="application-panel" aria-labelledby="detected-fields-title">
@@ -72,22 +73,27 @@ export function DetectedFieldsPanel({
         <dl className="detected-stats">
           <div><dt>Detected</dt><dd>{fields.length}</dd></div>
           <div><dt>{completed ? "Filled" : "Recognized"}</dt><dd>{completed ? filled : recognized}</dd></div>
-          <div><dt>{completed ? "Remaining" : "Needs review"}</dt><dd>{completed ? remaining : remaining - ready}</dd></div>
+          <div><dt>{completed ? "Remaining" : "Needs review"}</dt><dd>{completed ? remaining : remaining - fillable}</dd></div>
         </dl>
       </div>
 
-      {(completed || ready === 0) && (
-        remaining > 0 && (
-          <button className="panel-button application-button" type="button" onClick={onReviewRemaining} disabled={action !== null}>
-            {action === "focus" ? "Finding next field…" : "Review Remaining"}
-          </button>
-        )
+      {!completed && !canFill && remaining > 0 && (
+        <p className="application-notice" role="status">
+          No saved answers match the remaining fields. Review them or update your profile and rescan.
+        </p>
       )}
-      {!completed && (
+      {(completed || !canFill) && remaining > 0 && (
+        <button className="panel-button application-button" type="button" onClick={onReviewRemaining} disabled={action !== null}>
+          {action === "focus" ? "Finding next field…" : "Review Remaining"}
+        </button>
+      )}
+      {(!completed || canFill) && (
         <div className="detected-actions">
-          {ready > 0 && <button className="panel-button application-button" type="button" onClick={onAutofill} disabled={action !== null}>
-            {action === "fill" ? "Filling…" : "Autofill"}
-          </button>}
+          {canFill && (
+            <button className="panel-button application-button" type="button" onClick={onAutofill} disabled={action !== null}>
+              {action === "fill" ? "Filling…" : "Autofill"}
+            </button>
+          )}
           <button className="panel-button detected-rescan" type="button" onClick={onRescan} disabled={action !== null}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M20 10a8 8 0 1 0-.8 6.2M20 5v5h-5" />
