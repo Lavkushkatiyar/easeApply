@@ -1,4 +1,4 @@
-import { dateControl, dateValue } from "./date-controls";
+import { dateControl, dateValue, segmentLabel } from "./date-controls";
 import type { UserProfile } from "../profile/profile.types";
 import type { DetectedField } from "./field-detector";
 import { matchAlias, type FieldKey } from "./field-aliases";
@@ -9,7 +9,7 @@ import { eligibleQuestion, type Predictions } from "./recognition";
 
 import { uniqueSkills } from "../profile/skills";
 import {
-  createRepeatableMappings, dateGroupLabel, getFieldKey, mapRepeatableFields, sectionName, type FieldMapping,
+  createRepeatableMappings, getFieldKey, mapRepeatableFields, sectionName, type FieldMapping,
 } from "./repeatable-mapper";
 
 export interface MappedField {
@@ -61,11 +61,7 @@ const labelFor = (field: DetectedField): string => {
   // A specific visible question must never fall back to a generic technical name.
   const text = [label, element.getAttribute("aria-label"), placeholder, name, id]
     .find(value => value?.trim());
-  if (text && /^(month|year|mm|yyyy)$/i.test(text.trim())) {
-    const group = element.closest("fieldset, [role=group]");
-    if (group && dateGroupLabel(group)) return dateGroupLabel(group) + " " + text;
-  }
-  return text?.trim() ?? "";
+  return segmentLabel(element, text?.trim() ?? "");
 };
 
 export const unresolvedQuestions = (fields: DetectedField[]): string[] =>

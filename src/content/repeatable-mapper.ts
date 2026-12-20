@@ -107,12 +107,24 @@ export const createRepeatableMappings = (
     certifications: profile.certifications.map(createCertificationMapping).filter(hasEntryData),
 });
 
-export function dateGroupLabel(group: Element): string {
+function dateGroupLabel(group: Element): string {
     const label = group.getAttribute("aria-label") || group.querySelector?.(":scope > legend")?.textContent || "";
     return /^(from|to|start|end)( date)?$/.test(normalizeText(label)) ? label : "";
 }
 
+// Some layouts put the record number on the input ID only, e.g.
+// workExperience-2--startDate-dateSectionMonth-input.
+function workdayRecord(element: DetectedField["element"]) {
+    const row = element.closest('[data-automation-id^="workExperience-"], [data-automation-id^="education-"]');
+    const pattern = /^(workExperience|education)-([1-9]\d*)(?:--|$)/;
+    const match = pattern.exec(element.id) ?? pattern.exec(row?.getAttribute("data-automation-id") ?? "");
+    if (!match) return;
+    return { row, name: normalizeText(match[1]), index: Number(match[2]) - 1 };
+}
+
 export const sectionContainer = (element: DetectedField["element"]): Element | null => {
+    const record = workdayRecord(element);
+    if (record?.row) return record.row;
     const group = element.closest("fieldset, section, [role=group]");
     if (group && dateGroupLabel(group)) {
         return group.parentElement?.closest("fieldset, section, [role=group]") ?? group;
@@ -122,6 +134,8 @@ export const sectionContainer = (element: DetectedField["element"]): Element | n
 }
 
 export function sectionName(element: DetectedField["element"]): string {
+    const record = workdayRecord(element);
+    if (record) return record.name;
     const container = sectionContainer(element);
     if (!container) return "";
     const title = container.getAttribute("aria-label");
@@ -176,7 +190,7 @@ export const mapRepeatableFields = (
         forms.set(form, formSections);
         const groups = formSections.get(section) ?? new Map<Element, number>();
         formSections.set(section, groups);
-        const index = groups.get(container) ?? groups.size;
+        const index = workdayRecord(field.element)?.index ?? groups.get(container) ?? groups.size;
         groups.set(container, index);
         values.set(field, entries[index]?.[key]);
     }

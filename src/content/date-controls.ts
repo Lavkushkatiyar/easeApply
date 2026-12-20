@@ -1,6 +1,37 @@
 import { normalizeText } from "../utils/utils";
 import type { DetectedField } from "./field-detector";
 
+// Workday exposes the two halves as "Month" and "Year". The boundary
+// belongs to the surrounding form field, sometimes several wrappers up.
+export function datePart(element: DetectedField["element"], label: string) {
+  const automation = element.getAttribute("data-automation-id") ?? "";
+  const segment = /dateSection(Month|Year)\b/i.exec(automation + " " + element.id);
+  if (segment) return segment[1].toLowerCase();
+  const text = normalizeText(label);
+  if (/^(month|mm)$/.test(text)) return "month";
+  if (/^(year|yyyy)$/.test(text)) return "year";
+}
+
+export function segmentLabel(element: DetectedField["element"], label: string): string {
+  const part = datePart(element, label);
+  if (!part) return label;
+  for (let node: Element | null = element; node && node.tagName !== "FORM"; node = node.parentElement) {
+    const id = normalizeText([node.id, node.getAttribute("data-automation-id")].join(" "));
+    const boundary = /\b(start|end|from|to) date\b/.exec(id)?.[1];
+    if (boundary) return boundary + " " + part;
+    if (node === element) continue;
+    // Never take a sibling date's label from a common row.
+    if (node.querySelectorAll('input:not([type="hidden"]), select').length > 2) break;
+    const labelledBy = node.getAttribute("aria-labelledby")?.split(/\s+/)
+      .map(key => element.ownerDocument.getElementById(key)?.textContent).join(" ");
+    const title = node.getAttribute("aria-label") || labelledBy ||
+      node.querySelector(":scope > :is(label, legend)")?.textContent;
+    const name = normalizeText(title ?? "");
+    if (/^(from|to|start|end)( date)?$/.test(name)) return name + " " + part;
+  }
+  return label;
+}
+
 export function dateControl(field: DetectedField, label: string) {
   const text = normalizeText(label);
   const match = /^(?:(employment|job|work|education|college|course|project) )?(start|end|from|to)(?: date)?(?: (month|year|mm|yyyy|mm yyyy|month year))?$/.exec(text);
