@@ -294,9 +294,7 @@ export default function Popup() {
           onRescan={() => { void handleAction("review"); }}
           onReviewRemaining={() => { void handleAction("focus"); }}
           onAttachResume={() => { void handleAction("attach"); }}
-        >
-          {tabId !== null && <FactSuggestions activeTabId={tabId} onSaved={() => setAnswerSaved(true)} />}
-        </DetectedFieldsPanel>
+        />
       ) : (
         <ApplicationPanel
           application={application}
@@ -305,6 +303,11 @@ export default function Popup() {
           notice={notice}
           onStart={() => { void handleAction("review"); }}
         />
+      )}
+      {profileStatus === "Ready" && tabId !== null && scanStatus === "ready" && (
+        <div className="application-suggestions">
+          <FactSuggestions activeTabId={tabId} onSaved={() => setAnswerSaved(true)} />
+        </div>
       )}
     </PanelShell>
   );

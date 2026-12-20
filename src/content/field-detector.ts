@@ -51,7 +51,8 @@ const generateFieldId = (
     id: element.id,
     name: element.name,
     placeholder: element.getAttribute("placeholder") ?? "",
-    label: labelledBy || labels,
+    label: (element instanceof HTMLButtonElement &&
+      element.closest("fieldset")?.querySelector(":scope > legend")?.textContent?.trim()) || labelledBy || labels,
     required: element.getAttribute("aria-required") === "true" ||
       (!(element instanceof HTMLButtonElement) && element.required),
     isCombobox: isCombobox(element),
@@ -71,6 +72,11 @@ export const detectFormFields = (
 ): DetectedField[] =>
   Array.from(
     root.querySelectorAll<FormElement>(
-      'input, textarea, select, button[role="combobox"]',
+      'input, textarea, select, button[role="combobox"], button[aria-haspopup="listbox"]',
     ),
-  ).map(generateFieldId);
+  ).filter(element => {
+    if (!(element instanceof HTMLInputElement) || !["hidden", "text"].includes(element.type)) return true;
+    const button = element.closest("fieldset")?.querySelector('button[aria-haspopup="listbox"]');
+    return !button?.getClientRects().length ||
+      !(element.type === "hidden" || element.readOnly || element.tabIndex < 0 || element.id === button.getAttribute("aria-controls") || element.name && element.name === button.getAttribute("name"));
+  }).map(generateFieldId);

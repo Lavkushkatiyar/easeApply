@@ -50,10 +50,10 @@ async function run() {
     await form.locator("section").evaluate(root => { root.innerHTML = "<input><input>"; });
     await see("2 fields detected");
     await click("Start Application");
-    await see("Rescan");
+    await see("Review Remaining");
     await form.locator("section").evaluate(root => root.append(document.createElement("input")));
     await see("3 fields detected");
-    await see("Rescan");
+    await see("Review Remaining");
     await step("<h1>Questions</h1><textarea></textarea>");
     await see("1 field detected");
     await step("<h1>Information</h1><input><input>");
@@ -70,6 +70,24 @@ async function run() {
     await form.locator("input").last().blur();
     assert.deepEqual(await form.locator("input").evaluateAll(inputs => inputs.map(input => input.value)),
       ["2025-12", "", "01/2025", "11", "2025"]);
+    await step(`<h1>Choices</h1><fieldset><legend>Languages</legend>
+      <label><input type="checkbox" name="languages" checked>French</label>
+      <label><input type="checkbox" name="languages">English</label></fieldset>
+      <label><input type="checkbox" name="consent">Consent</label>`);
+    await see("2 fields detected");
+    await click("Start Application");
+    await see("1 of 2 filled");
+    await click("Review Remaining");
+    await form.waitForFunction(() => document.activeElement.name === "consent");
+    await step("<h1>Questions</h1>" + ["Affiliation", "Authorization", "Relocation", "Sponsorship"].map((q, i) =>
+      `<fieldset><legend>${q}</legend><button aria-haspopup="listbox">${i ? "Select One" : "No"}</button><input tabindex="-1"></fieldset>`).join(""));
+    await see("4 fields detected");
+    await click("Start Application");
+    await see("1 of 4 filled");
+    await click("Review Remaining");
+    await form.waitForFunction(() => document.activeElement === document.querySelectorAll("button")[1]);
+    await form.locator("button").nth(1).evaluate(button => { button.textContent = "Yes"; });
+    await see("2 of 4 filled");
   } finally {
     await context.close();
   }

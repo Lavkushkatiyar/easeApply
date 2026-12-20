@@ -5,18 +5,34 @@ type ComboboxControl = HTMLInputElement | HTMLButtonElement;
 
 export const isCombobox = (element: HTMLElement): element is ComboboxControl =>
     (element instanceof HTMLInputElement || element instanceof HTMLButtonElement) &&
-    element.closest('[role="combobox"]') !== null;
+    (element.closest('[role="combobox"]') !== null ||
+        element instanceof HTMLButtonElement && element.getAttribute("aria-haspopup") === "listbox");
 
 export function getListbox(element: ComboboxControl): HTMLElement | undefined {
     const combobox = element.closest('[role="combobox"]');
     const ids = [
         element.getAttribute("aria-controls"),
+        element.getAttribute("aria-owns"),
         combobox?.getAttribute("aria-controls"),
         combobox?.getAttribute("aria-owns"),
     ].flatMap(value => value?.trim().split(/\s+/) ?? []);
 
-    return ids.map(id => element.ownerDocument.getElementById(id))
+    const linked = ids.map(id => element.ownerDocument.getElementById(id))
         .find(listbox => listbox?.getAttribute("role") === "listbox") ?? undefined;
+    if (linked || !(element instanceof HTMLButtonElement)) return linked;
+
+    // Some portals render a single listbox next to the question without an ID.
+    const group = element.closest("fieldset");
+    if (group?.querySelectorAll('button[aria-haspopup="listbox"]').length === 1) {
+        const local = group.querySelectorAll<HTMLElement>('[role="listbox"]');
+        if (local.length === 1) return local[0];
+    }
+    if (ids.length || element.getAttribute("aria-expanded") !== "true") return;
+    const open = Array.from(element.ownerDocument.querySelectorAll<HTMLElement>('[role="listbox"]'))
+        .filter(box => box.getClientRects().length && !box.closest('[aria-hidden="true"], [inert]'));
+    if (open.length === 1 && element.ownerDocument.querySelectorAll('button[aria-haspopup="listbox"][aria-expanded="true"]').length === 1) {
+        return open[0];
+    }
 }
 
 const normalize = (value: string): string => value.trim().toLowerCase();
@@ -93,6 +109,11 @@ export async function fillCombobox(element: ComboboxControl, value: string): Pro
     );
     if (option) {
         option.click();
+        if (element instanceof HTMLButtonElement) {
+            return Boolean(await waitForValue(element, () =>
+                normalize(element.innerText) === normalize(value) ? true : undefined, 600,
+            ));
+        }
         return true;
     }
 

@@ -1,3 +1,4 @@
+import { getListbox, isCombobox, waitForValue } from "./combobox";
 import { dateControl, datePart } from "./date-controls";
 import type { DetectedField } from "./field-detector";
 import type { FactAnswer } from "../storage/fact-storage";
@@ -7,31 +8,31 @@ export interface FactSuggestion {
     answer: FactAnswer;
 }
 
-const controlsListbox = (
-    field: DetectedField,
-    listbox: Element,
-): boolean => {
-    const { element } = field;
-    const combobox = element.closest('[role="combobox"]');
-
-    const controls =
-        element.getAttribute("aria-controls") ??
-        combobox?.getAttribute("aria-controls") ??
-        "";
-
-    return Boolean(
-        listbox.id && controls.split(/\s+/).includes(listbox.id),
-    );
-};
 export const BLOCKED_QUESTIONS =
-    /\b(password|passcode|otp|pin|aadhaar|passport|bank account|cvv)\b/i;
+    /\b(password|passcode|otp|pin|aadhaar|passport|bank account|cvv|security code|credit card|social security|ssn|one[- ]time code)\b/i;
 
-let captureController: AbortController | undefined;
+interface CaptureSession {
+    controller: AbortController;
+    getFields: () => DetectedField[];
+    onSuggestion: (suggestion: FactSuggestion) => void;
+}
 
-const getLabel = (field: DetectedField): string =>
-    field.label.trim() ||
-    field.element.getAttribute("aria-label")?.trim() ||
-    "";
+let activeCapture: CaptureSession | undefined;
+
+const getLabel = (field: DetectedField): string => {
+    const { element } = field;
+    const label = field.label.trim() || element.getAttribute("aria-label")?.trim();
+    if (label) return label;
+
+    // Workday may put the entire question in a legend above a lone text box.
+    if (element instanceof HTMLTextAreaElement || field.type === "text") {
+        const group = element.closest("fieldset");
+        if (group?.querySelectorAll('input:not([type="hidden"]), textarea, select').length === 1) {
+            return group.querySelector(":scope > legend")?.textContent?.trim() ?? "";
+        }
+    }
+    return "";
+};
 
 export const getChoiceLabel = (element: HTMLInputElement): string =>
     Array.from(element.labels ?? [])
@@ -61,7 +62,7 @@ const getSelectedChoices = (
 ): string[] => {
     const group = getChoiceGroup(element);
 
-    if (!group || !element.name) {
+    if (!group) {
         return [];
     }
 
@@ -79,18 +80,13 @@ const getSelectedChoices = (
         .map(getChoiceLabel);
 };
 
-
-
 const registerComboboxCapture = (
-    fields: DetectedField[],
+    getFields: () => DetectedField[],
     onSuggestion: (suggestion: FactSuggestion) => void,
     signal: AbortSignal,
 ): void => {
-    const comboboxes = fields.filter(
-        (field) => field.isCombobox,
-    );
-
-    document.addEventListener("click", (event) => {
+    const captureSelection = (event: MouseEvent | KeyboardEvent) => {
+        if (event instanceof KeyboardEvent && !["Enter", " "].includes(event.key)) return;
         if (
             !event.isTrusted ||
             !(event.target instanceof Element)
@@ -99,23 +95,14 @@ const registerComboboxCapture = (
         }
 
         const option = event.target.closest('[role="option"]');
-        const listbox = option?.closest('[role="listbox"]');
+        const listbox = event.target.closest('[role="listbox"]');
+        const trigger = event instanceof KeyboardEvent && event.target.closest('button[aria-haspopup="listbox"]');
+        if ((!listbox && !trigger) || option?.getAttribute("aria-disabled") === "true") return;
 
-        if (!option || !listbox) {
-            return;
-        }
-
-        if (option.getAttribute("aria-disabled") === "true") {
-            return;
-        }
-
-        const field = comboboxes.find(
-            (field) => controlsListbox(field, listbox),
+        const field = getFields().find(({ element, isCombobox: combo }) =>
+            combo && isCombobox(element) && (element === trigger || (listbox && getListbox(element) === listbox)),
         );
-
-        if (!field) {
-            return;
-        }
+        if (!field) return;
 
         const question = getFactQuestion(field);
 
@@ -123,16 +110,26 @@ const registerComboboxCapture = (
             return;
         }
 
+        const button = field.element instanceof HTMLButtonElement ? field.element : undefined;
+        const isMultiple = listbox?.getAttribute("aria-multiselectable") === "true";
+        if (button && !isMultiple) {
+            // A click can be rejected. Only suggest the value the portal displays.
+            const previous = button.innerText.trim();
+            void waitForValue(button, () => {
+                const value = button.innerText.trim();
+                return button.isConnected && value && value !== previous ? value : undefined;
+            }, 600).then(answer => {
+                if (!signal.aborted && answer) {
+                    onSuggestion({ question, answer: /^select( one)?(…|\.\.\.)?$/i.test(answer) ? "" : answer });
+                }
+            });
+            return;
+        }
+
+        if (!option) return;
         const optionText = option.textContent?.trim() ?? "";
-
-        const isMultiple =
-            listbox.getAttribute("aria-multiselectable") === "true";
-
         setTimeout(() => {
-            if (signal.aborted) {
-                return;
-            }
-
+            if (signal.aborted) return;
             const answer = isMultiple
                 ? Array.from(
                     listbox.querySelectorAll(
@@ -144,7 +141,9 @@ const registerComboboxCapture = (
 
             onSuggestion({ question, answer });
         }, 0);
-    }, { capture: true, signal });
+    };
+    document.addEventListener("click", captureSelection, { capture: true, signal });
+    document.addEventListener("keydown", captureSelection, { capture: true, signal });
 };
 
 export const getFactQuestion = (
@@ -202,54 +201,65 @@ const readAnswer = (
 };
 
 export const stopFactCapture = (): void => {
-    captureController?.abort();
-    captureController = undefined;
+    activeCapture?.controller.abort();
+    activeCapture = undefined;
 };
 
 export const startFactCapture = (
-    unresolvedFields: DetectedField[],
-    onSuggestion: (suggestion: FactSuggestion) => void,
+    getFields: CaptureSession["getFields"],
+    onSuggestion: CaptureSession["onSuggestion"],
 ): void => {
-    stopFactCapture();
+    // A review refresh can arrive while the user is typing in the next field.
+    // Update the lookup without cancelling pending answers or adding listeners.
+    if (activeCapture) {
+        activeCapture.getFields = getFields;
+        activeCapture.onSuggestion = onSuggestion;
+        return;
+    }
+    const session = { controller: new AbortController(), getFields, onSuggestion };
+    activeCapture = session;
+    const { signal } = session.controller;
+    registerComboboxCapture(() => session.getFields(), answer => session.onSuggestion(answer), signal);
 
-    captureController = new AbortController();
-    registerComboboxCapture(
-        unresolvedFields,
-        onSuggestion,
-        captureController.signal,
-    );
+    const suggest = (target: EventTarget) => {
+        const field = session.getFields().find(item => item.element === target);
+        if (!field || field.isCombobox) return;
 
-    const fields = new Map<EventTarget, DetectedField>(
-        unresolvedFields.map((field) => [field.element, field]),
-    );
+        const question = getFactQuestion(field);
+        if (!question || BLOCKED_QUESTIONS.test(question)) return;
 
-    document.addEventListener(
-        "change",
-        (event) => {
-            if (!event.isTrusted || !event.target) {
-                return;
-            }
+        const answer = readAnswer(field.element);
+        if (answer !== undefined) session.onSuggestion({ question, answer });
+    };
 
-            const field = fields.get(event.target);
+    // Wait for a pause before resolving the form. Flush immediately on change
+    // and avoid offering the same answer again when the user leaves the field.
+    const pending = new WeakMap<EventTarget, number>();
+    const offered = new WeakSet<EventTarget>();
+    document.addEventListener("input", event => {
+        const target = event.target;
+        if (!event.isTrusted || !(target instanceof HTMLTextAreaElement ||
+            (target instanceof HTMLInputElement && target.type === "text")) || isCombobox(target)) return;
 
-            if (!field || field.isCombobox) {
-                return;
-            }
+        clearTimeout(pending.get(target));
+        pending.delete(target);
+        offered.delete(target);
+        if (event instanceof InputEvent && event.isComposing) return;
 
-            const question = getFactQuestion(field);
+        const value = target.value;
+        pending.set(target, window.setTimeout(() => {
+            pending.delete(target);
+            if (signal.aborted || !target.isConnected || target.value !== value) return;
+            offered.add(target);
+            suggest(target);
+        }, 650));
+    }, { capture: true, signal });
 
-            if (!question || BLOCKED_QUESTIONS.test(question)) {
-                return;
-            }
-
-            const answer = readAnswer(field.element);
-
-            if (answer === undefined) {
-                return;
-            }
-
-            onSuggestion({ question, answer });
-        },
-        { signal: captureController.signal },
-    );
+    document.addEventListener("change", event => {
+        const target = event.target;
+        if (!event.isTrusted || !target) return;
+        clearTimeout(pending.get(target));
+        pending.delete(target);
+        if (!offered.delete(target)) suggest(target);
+    }, { capture: true, signal });
 };
