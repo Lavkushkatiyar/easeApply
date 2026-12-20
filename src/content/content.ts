@@ -68,7 +68,7 @@ const detectApplicationFields = (): DetectedField[] => {
   const fields = detectFormFields();
   const resumeInputs = new Set<Element>(detectResumeInputs(fields));
   return fields.filter(({ element, type, isCombobox }) =>
-    !["hidden", "submit", "reset", "image"].includes(type) &&
+    !["password", "hidden", "submit", "reset", "image"].includes(type) &&
     (element.getClientRects().length > 0 || resumeInputs.has(element)) &&
     !element.matches(":disabled") &&
     (isCombobox || !element.matches("[readonly]")) &&
