@@ -17,6 +17,8 @@ export function segmentLabel(element: DetectedField["element"], label: string): 
   if (!part) return label;
   for (let node: Element | null = element; node && node.tagName !== "FORM"; node = node.parentElement) {
     const id = normalizeText([node.id, node.getAttribute("data-automation-id")].join(" "));
+    const attended = part === "year" && /\b(first|last) year attended\b/.exec(id);
+    if (attended) return attended[1] === "first" ? "education start year" : "education end year";
     const boundary = /\b(start|end|from|to) (?:date|year|month)\b/.exec(id)?.[1];
     if (boundary) return boundary + " " + part;
     if (node === element) continue;
@@ -27,6 +29,7 @@ export function segmentLabel(element: DetectedField["element"], label: string): 
     const title = node.getAttribute("aria-label") || labelledBy ||
       node.querySelector(":scope > :is(label, legend)")?.textContent;
     const name = normalizeText(title ?? "");
+    if (part === "year" && name === "to actual or expected") return "education end year";
     if (/^(from|to|start|end)( date)?$/.test(name)) return name + " " + part;
     if (part === "year" && /^(from|to|start|end) year$/.test(name)) return name;
   }
@@ -35,6 +38,7 @@ export function segmentLabel(element: DetectedField["element"], label: string): 
 
 export function dateControl(field: DetectedField, label: string) {
   const text = normalizeText(label)
+    .replace(/^to actual or expected$/, "education end year")
     .replace(/\byear yyyy$/, "year")
     .replace(/\bstarting year$|\byear started$/, "start year")
     .replace(/\bending year$|\byear ended$/, "end year");
