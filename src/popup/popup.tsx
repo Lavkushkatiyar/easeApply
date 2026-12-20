@@ -45,35 +45,62 @@ export default function Popup() {
   const scanRequest = useRef(0);
   const scannedDocument = useRef<{ tabId: number; documentId: string; predictions: Predictions } | null>(null);
 
-  const scanActiveTab = useCallback(async (): Promise<void> => {
-    const request = ++scanRequest.current;
-    setScanStatus("scanning");
-    setNotice("");
-    setFields(null);
-    setCompleted(false);
-    setAnswerSaved(false);
-    scannedDocument.current = null;
-    setResumeDetected(false);
-    setApplication(undefined);
+  const sessions = useRef(new Map<number, {
+    documentId: string;
+    predictions: Predictions;
+    result: ExtensionResponse;
+    completed: boolean;
+  }>());
+  const active = useRef<number | undefined>(undefined);
+  const busy = useRef(false);
+  const pending = useRef(false);
 
+  const scanActiveTab = useCallback(async (refresh = false): Promise<void> => {
+    const request = ++scanRequest.current;
+    if (!refresh) {
+      setScanStatus("scanning");
+      setNotice("");
+      setAnswerSaved(false);
+      setAction(null);
+      busy.current = false;
+      pending.current = false;
+      scannedDocument.current = null;
+    }
     try {
       const tab = await getActiveTab();
       if (request !== scanRequest.current) return;
+      active.current = tab?.id;
       if (tab?.id === undefined) {
         setScanStatus("unavailable");
         return;
       }
 
-      const [injection] = await executeScript(tab.id);
-      const response = await chrome.tabs.sendMessage(
-        tab.id, { type: "DETECT_FIELDS" }, { documentId: injection.documentId },
-      );
+      const cached = sessions.current.get(tab.id);
+      const injection = refresh && cached ? cached : (await executeScript(tab.id))[0];
+      if (request !== scanRequest.current) return;
+      const session = cached?.documentId === injection.documentId ? cached : undefined;
+      const predictions = session?.predictions ?? {};
+      const target = { documentId: injection.documentId };
+      let response = session?.result;
+      if (refresh || !response) {
+        response = await chrome.tabs.sendMessage(tab.id, { type: "DETECT_FIELDS" }, target) as ExtensionResponse;
+        if (session?.result.fields && response.detectedCount) {
+          const review = await chrome.tabs.sendMessage(tab.id, {
+            type: "REVIEW_FIELDS", predictions, resumeAvailable: Boolean(await getResume()),
+          }, target);
+          if (review.fields) response = { ...response, ...review };
+        }
+      }
       if (request !== scanRequest.current) return;
       if (typeof response?.detectedCount !== "number") {
         setScanStatus("unavailable");
         return;
       }
-      scannedDocument.current = { tabId: tab.id, documentId: injection.documentId, predictions: {} };
+      const completed = session?.completed ?? false;
+      sessions.current.set(tab.id, { ...target, predictions, result: response, completed });
+      scannedDocument.current = { tabId: tab.id, ...target, predictions };
+      setFields(response.fields ?? null);
+      setCompleted(completed);
       setResumeDetected(Boolean(response.resumeDetected));
       setTabId(tab.id);
       setDetectedCount(response.detectedCount);
@@ -94,11 +121,26 @@ export default function Popup() {
       if (tab.active && change.status === "complete") void scanActiveTab();
     };
 
+    const remove = (id: number) => { sessions.current.delete(id); };
+    const onChange = (message: {type: string; newStep?: boolean}, sender: chrome.runtime.MessageSender) => {
+      const id = sender.tab?.id;
+      if (message.type !== "FORM_CHANGED" || id === undefined) return;
+      const session = sessions.current.get(id);
+      if (session && sender.documentId !== session.documentId) return;
+      if (message.newStep || id !== active.current) remove(id);
+      if (id !== active.current) return;
+      if (!message.newStep && busy.current) pending.current = true;
+      else void scanActiveTab(!message.newStep);
+    };
+    chrome.runtime.onMessage.addListener(onChange);
+    chrome.tabs.onRemoved.addListener(remove);
     chrome.tabs.onActivated.addListener(onActivated);
     chrome.tabs.onUpdated.addListener(onUpdated);
     void scanActiveTab();
     return () => {
       scanRequest.current++;
+      chrome.runtime.onMessage.removeListener(onChange);
+      chrome.tabs.onRemoved.removeListener(remove);
       chrome.tabs.onActivated.removeListener(onActivated);
       chrome.tabs.onUpdated.removeListener(onUpdated);
     };
@@ -141,9 +183,10 @@ export default function Popup() {
     const scanned = scannedDocument.current;
     if (action || !scanned) return;
 
-    const request = scanRequest.current;
+    const request = ++scanRequest.current;
     const target = { documentId: scanned.documentId };
     const notices: string[] = [];
+    busy.current = true;
     setAction(nextAction);
     setNotice("");
 
@@ -196,6 +239,10 @@ export default function Popup() {
       }
 
       scanned.predictions = message.predictions ?? {};
+      sessions.current.set(scanned.tabId, {
+        ...scanned, result: { ...response, application, detectedCount: response.fields.length },
+        completed: completed || nextAction === "fill",
+      });
       setDetectedCount(response.fields.length);
       setFields(response.fields);
       setResumeDetected(Boolean(response.resumeDetected));
@@ -212,7 +259,14 @@ export default function Popup() {
     } catch {
       if (request === scanRequest.current) setNotice("Could not access this form. Reopen the panel on the form tab.");
     } finally {
-      setAction(null);
+      if (request === scanRequest.current) {
+        busy.current = false;
+        setAction(null);
+        if (pending.current) {
+          pending.current = false;
+          void scanActiveTab(true);
+        }
+      }
     }
   };
 
@@ -226,7 +280,7 @@ export default function Popup() {
         <IdlePanel
           scanStatus={scanStatus}
           profileStatus={profileStatus}
-          onScan={() => { void scanActiveTab(); }}
+          onScan={() => { void scanActiveTab(true); }}
         />
       ) : fields ? (
         <DetectedFieldsPanel
