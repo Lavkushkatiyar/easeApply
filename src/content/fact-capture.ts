@@ -10,12 +10,28 @@ export interface FactSuggestion {
 export const BLOCKED_QUESTIONS =
     /\b(password|passcode|otp|pin|aadhaar|passport|bank account|cvv|security code|credit card|social security|ssn|one[- ]time code)\b/i;
 
-let captureController: AbortController | undefined;
+interface CaptureSession {
+    controller: AbortController;
+    getFields: () => DetectedField[];
+    onSuggestion: (suggestion: FactSuggestion) => void;
+}
 
-const getLabel = (field: DetectedField): string =>
-    field.label.trim() ||
-    field.element.getAttribute("aria-label")?.trim() ||
-    "";
+let activeCapture: CaptureSession | undefined;
+
+const getLabel = (field: DetectedField): string => {
+    const { element } = field;
+    const label = field.label.trim() || element.getAttribute("aria-label")?.trim();
+    if (label) return label;
+
+    // Workday may put the entire question in a legend above a lone text box.
+    if (element instanceof HTMLTextAreaElement || field.type === "text") {
+        const group = element.closest("fieldset");
+        if (group?.querySelectorAll('input:not([type="hidden"]), textarea, select').length === 1) {
+            return group.querySelector(":scope > legend")?.textContent?.trim() ?? "";
+        }
+    }
+    return "";
+};
 
 export const getChoiceLabel = (element: HTMLInputElement): string =>
     Array.from(element.labels ?? [])
@@ -183,50 +199,65 @@ const readAnswer = (
 };
 
 export const stopFactCapture = (): void => {
-    captureController?.abort();
-    captureController = undefined;
+    activeCapture?.controller.abort();
+    activeCapture = undefined;
 };
 
 export const startFactCapture = (
-    getFields: () => DetectedField[],
-    onSuggestion: (suggestion: FactSuggestion) => void,
+    getFields: CaptureSession["getFields"],
+    onSuggestion: CaptureSession["onSuggestion"],
 ): void => {
-    stopFactCapture();
+    // A review refresh can arrive while the user is typing in the next field.
+    // Update the lookup without cancelling pending answers or adding listeners.
+    if (activeCapture) {
+        activeCapture.getFields = getFields;
+        activeCapture.onSuggestion = onSuggestion;
+        return;
+    }
+    const session = { controller: new AbortController(), getFields, onSuggestion };
+    activeCapture = session;
+    const { signal } = session.controller;
+    registerComboboxCapture(() => session.getFields(), answer => session.onSuggestion(answer), signal);
 
-    captureController = new AbortController();
-    registerComboboxCapture(
-        getFields,
-        onSuggestion,
-        captureController.signal,
-    );
+    const suggest = (target: EventTarget) => {
+        const field = session.getFields().find(item => item.element === target);
+        if (!field || field.isCombobox) return;
 
-    document.addEventListener(
-        "change",
-        (event) => {
-            if (!event.isTrusted || !event.target) {
-                return;
-            }
+        const question = getFactQuestion(field);
+        if (!question || BLOCKED_QUESTIONS.test(question)) return;
 
-            const field = getFields().find(item => item.element === event.target);
+        const answer = readAnswer(field.element);
+        if (answer !== undefined) session.onSuggestion({ question, answer });
+    };
 
-            if (!field || field.isCombobox) {
-                return;
-            }
+    // Wait for a pause before resolving the form. Flush immediately on change
+    // and avoid offering the same answer again when the user leaves the field.
+    const pending = new WeakMap<EventTarget, number>();
+    const offered = new WeakSet<EventTarget>();
+    document.addEventListener("input", event => {
+        const target = event.target;
+        if (!event.isTrusted || !(target instanceof HTMLTextAreaElement ||
+            (target instanceof HTMLInputElement && target.type === "text")) || isCombobox(target)) return;
 
-            const question = getFactQuestion(field);
+        clearTimeout(pending.get(target));
+        pending.delete(target);
+        offered.delete(target);
+        if (event instanceof InputEvent && event.isComposing) return;
 
-            if (!question || BLOCKED_QUESTIONS.test(question)) {
-                return;
-            }
+        const value = target.value;
+        pending.set(target, window.setTimeout(() => {
+            pending.delete(target);
+            if (signal.aborted || !target.isConnected || target.value !== value) return;
+            offered.add(target);
+            suggest(target);
+        }, 650));
+    }, { capture: true, signal });
 
-            const answer = readAnswer(field.element);
-
-            if (answer === undefined) {
-                return;
-            }
-
-            onSuggestion({ question, answer });
-        },
-        { capture: true, signal: captureController.signal },
-    );
+    document.addEventListener("change", event => {
+        const target = event.target;
+        if (!event.isTrusted || !target) return;
+        clearTimeout(pending.get(target));
+        pending.delete(target);
+        if (!offered.delete(target)) suggest(target);
+    }, { capture: true, signal });
 };
