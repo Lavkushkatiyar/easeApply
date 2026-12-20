@@ -83,7 +83,52 @@
     </style>
 </head>
 <body>
-    <form>
+    <form data-automation-id="applyFlowPage">
+  <nav aria-label="Application steps">
+    <button type="button" id="back">Back</button>
+    <span id="progress" aria-live="polite"></span>
+    <button type="button" id="next">Save and Continue</button>
+  </nav>
+  <main id="activeStep"></main>
+  <section data-automation-id="applyFlowMyExpPage" id="workHistory">
+    <h2>Work Experience</h2>
+    <p>Dates use separate month and year inputs. Row IDs are independent of their displayed numbers.</p>
+    <template id="workRow">
+      <div class="repeatable-entry">
+        <h3></h3>
+        <label>Job Title * <input name="jobTitle"></label>
+        <label>Company * <input name="company"></label>
+        <label>Location <input name="location"></label>
+        <label><input type="checkbox" name="current"> I currently work here</label>
+        <div data-automation-id="formField-startDate">
+          <span>From *</span>
+          <div role="group" aria-label="From">
+            <input aria-label="Month" placeholder="MM" size="2" maxlength="2" data-automation-id="dateSectionMonth-input"> /
+            <input aria-label="Year" placeholder="YYYY" size="4" maxlength="4" data-automation-id="dateSectionYear-input">
+          </div>
+        </div>
+        <div data-automation-id="formField-endDate">
+          <span>To *</span>
+          <div role="group" aria-label="To">
+            <input aria-label="Month" placeholder="MM" size="2" maxlength="2" data-automation-id="dateSectionMonth-input"> /
+            <input aria-label="Year" placeholder="YYYY" size="4" maxlength="4" data-automation-id="dateSectionYear-input">
+          </div>
+        </div>
+        <label>Role Description * <textarea name="roleDescription"></textarea></label>
+        <button type="button">Delete</button>
+      </div>
+    </template>
+    <div id="workRows"></div>
+    <button type="button" id="anotherJob">Add another job</button>
+  </section>
+  <section id="questions" data-automation-id="applyFlowPrimaryQuestionsPage">
+    <h2>Application Questions</h2>
+    <fieldset><legend>Preferred shifts</legend>
+      <label><input type="checkbox" name="shifts" value="day">Day</label>
+      <label><input type="checkbox" name="shifts" value="night">Night</label>
+    </fieldset>
+    <label><input type="checkbox" name="consent">I agree to the stated terms</label>
+  </section>
   <section>
     <h2>Personal Information</h2>
     <p>Basic details used in your job applications.</p>
@@ -311,7 +356,7 @@
         <li id="companyOptionAcme" role="option" aria-selected="false">Acme Technologies</li>
         <li id="companyOptionNorthstar" role="option" aria-selected="false">Northstar Labs</li>
         <li id="companyOptionSummit" role="option" aria-selected="false">Summit Analytics</li>
-                <li id="companyOptionSummit" role="option" aria-selected="false">Thoughtworks</li>
+                <li id="companyOptionThoughtworks" role="option" aria-selected="false">Thoughtworks</li>
 
       </ul>
     </div>
@@ -337,11 +382,31 @@
     </div>
   </section>
 
-  <button type="reset">Clear form</button>
-  <button type="submit">Save profile</button>
+  <button type="reset">Clear current step</button>
+
 </form>
 
 <script>
+  const rows = document.querySelector("#workRows");
+  let rowId = 458;
+  function numberRows() {
+    Array.from(rows.children).forEach((row, i) => {
+      row.querySelector("h3").textContent = `Work Experience ${i + 1}`;
+    });
+  }
+  function addJob() {
+    const row = document.querySelector("#workRow").content.firstElementChild.cloneNode(true);
+    row.dataset.automationId = `workExperience-${rowId++}`;
+    row.querySelector("button").onclick = () => { row.remove(); numberRows(); };
+    row.querySelector("[name=current]").onchange = event => {
+      row.querySelector('[data-automation-id="formField-endDate"]').hidden = event.target.checked;
+    };
+    rows.append(row);
+    numberRows();
+  }
+  document.querySelector("#anotherJob").onclick = addJob;
+  addJob();
+
   document.querySelectorAll(".searchable-combobox").forEach((combobox) => {
     const input = combobox.querySelector('[role="combobox"]');
     const listbox = combobox.querySelector('[role="listbox"]');
@@ -425,10 +490,12 @@
   });
 
   document.forms[0].addEventListener("reset", () => {
-    document.querySelectorAll('#multipleSkillOptions [role="option"]').forEach(option => {
+    if (active.contains(work)) rows.querySelectorAll('[data-automation-id="formField-endDate"]').forEach(field => { field.hidden = false; });
+    if (!active.contains(skills)) return;
+    skills.querySelectorAll('#multipleSkillOptions [role="option"]').forEach(option => {
       option.setAttribute("aria-selected", "false");
     });
-    document.querySelector("#selectedSkills").replaceChildren();
+    selectedSkills.replaceChildren();
   });
 
   const skillInput = document.querySelector("#skill");
@@ -485,6 +552,28 @@
 
   setupRepeatableEntries("education");
   setupRepeatableEntries("experience");
+
+  // Keep entered answers on Back while mounting only the current step at the same URL.
+  const form = document.forms[0];
+  const active = document.querySelector("#activeStep");
+  const [work, questions, personal, facts, resume, education, experience, skills, links, search] =
+    form.querySelectorAll(":scope > section");
+  const steps = [personal, work, questions, facts, education, experience, skills, links, search, resume];
+  const back = document.querySelector("#back");
+  const next = document.querySelector("#next");
+  steps.forEach(step => step.remove());
+  let page = 0;
+  function showStep(index) {
+    page = index;
+    active.replaceChildren(steps[page]);
+    document.querySelector("#progress").textContent = `Step ${page + 1} of ${steps.length}`;
+    back.disabled = page === 0;
+    next.disabled = page === steps.length - 1;
+  }
+  back.onclick = () => showStep(page - 1);
+  next.onclick = () => showStep(page + 1);
+  form.onsubmit = event => event.preventDefault();
+  showStep(0);
 </script>
 </body>
 </html>

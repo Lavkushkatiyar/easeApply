@@ -1,3 +1,4 @@
+import { datePart } from "./date-controls";
 import type { MappedField } from "./field-mapper";
 import { fillCombobox, isCombobox } from "./combobox";
 import { fillSkillControl } from "./skill-controls";
@@ -19,6 +20,8 @@ export const hasFieldValue = (element: FormElement): boolean => {
     return element.checked;
   }
 
+  if (element instanceof HTMLInputElement && datePart(element, element.getAttribute("aria-label") ?? "") &&
+      /^(mm|yyyy)$/i.test(element.value.trim())) return false;
   return element.value.trim().length > 0;
 };
 
@@ -87,11 +90,23 @@ const fillInput = (
     return false;
   }
 
+  if (datePart(element, element.getAttribute("aria-label") ?? "") && /^\d{1,4}$/.test(value)) {
+    // Controlled split inputs commit individual segments on blur.
+    element.focus({ preventScroll: true });
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    if (setter) setter.call(element, value);
+    else element.value = value;
+    dispatchFieldEvents(element);
+    element.blur();
+    return element.isConnected && element.value !== "" && Number(element.value) === Number(value) &&
+      element.validity.valid && element.getAttribute("aria-invalid") !== "true";
+  }
+
   if (element.type === "date") {
     return fillDate(element, value);
   }
 
-  if (element.type === "number") {
+  if (element.type === "number" || element.type === "month") {
     const candidate = element.cloneNode(false) as HTMLInputElement;
     candidate.value = value;
     return candidate.value !== "" && candidate.validity.valid && setFieldValue(element, value);

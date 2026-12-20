@@ -1,3 +1,4 @@
+import { dateControl, dateValue, segmentLabel } from "./date-controls";
 import type { UserProfile } from "../profile/profile.types";
 import type { DetectedField } from "./field-detector";
 import { matchAlias, type FieldKey } from "./field-aliases";
@@ -60,7 +61,7 @@ const labelFor = (field: DetectedField): string => {
   // A specific visible question must never fall back to a generic technical name.
   const text = [label, element.getAttribute("aria-label"), placeholder, name, id]
     .find(value => value?.trim());
-  return text?.trim() ?? "";
+  return segmentLabel(element, text?.trim() ?? "");
 };
 
 export const unresolvedQuestions = (fields: DetectedField[]): string[] =>
@@ -76,46 +77,26 @@ export const mapFields = (fields: DetectedField[], profile: UserProfile, predict
   const recognize = (label: string): FieldKey | undefined =>
     eligibleQuestion(label) && Object.hasOwn(predictions, label) ? predictions[label] : undefined;
 
-  const repeatableValues = mapRepeatableFields(
-    fields,
-    repeatableMappings,
-    labelFor,
-    recognize,
-  );
-
-  const repeatable = mapRepeatableFields(fields, repeatableMappings, labelFor, recognize);
-
+  const canonical = (field: DetectedField) => {
+    const label = labelFor(field);
+    return dateControl(field, label)?.canonical ?? label;
+  };
+  const repeatable = mapRepeatableFields(fields, repeatableMappings, canonical, recognize);
   const skills = uniqueSkills(profile.skills);
   const mapped: MappedField[] = [];
   for (const field of fields) {
-    if (repeatable.has(field)) {
-      const value = repeatable.get(field);
-      const key = getFieldKey(labelFor(field), getSectionType(field.element), recognize);
-      if (value?.trim() && (
-        field.type !== "number" || key === "cgpa" || key === "courseDuration"
-      )) mapped.push({ element: field.element, value });
-      continue;
-    }
-    if (getSectionType(field.element)) {
-  const value = repeatableValues.get(field);
-
-  if (value?.trim()) {
-    mapped.push({
-      element: field.element,
-      value,
-    });
-  }
-
-  continue;
-}
+    const section = getSectionType(field.element);
+    if (section && !repeatable.has(field)) continue;
     const label = labelFor(field);
-    const key = getFieldKey(label, undefined, recognize);
+    const key = getFieldKey(canonical(field), section, recognize);
     if (key === "skills" && (field.isCombobox || field.element instanceof HTMLSelectElement)) {
       if (skills.length) mapped.push({ element: field.element, value: { skills } });
       continue;
     }
-    if (field.type === "number" && !["yearsOfExperience", "cgpa", "courseDuration"].includes(key ?? "")) continue;
-    const value = key && values[key];
+    const format = dateControl(field, label)?.format;
+    if (field.type === "number" && format !== "year" && format !== "month" && !["yearsOfExperience", "cgpa", "courseDuration"].includes(key ?? "")) continue;
+    const source = section ? repeatable.get(field) : key && values[key];
+    const value = source && dateValue(field, label, source);
     if (key === "skills" && cleanQuery(label) === "add a skill" && skills.length > 1) continue;
     if (value?.trim()) mapped.push({ element: field.element, value });
   }

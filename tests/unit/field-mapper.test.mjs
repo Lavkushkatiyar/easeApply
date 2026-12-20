@@ -28,3 +28,17 @@ test("does not fall back to the first saved entry in an extra section or fill re
   ], profile);
   assert.deepEqual(matches.map(match => match.value), ["College A"]);
 });
+
+test("maps split and combined dates without inventing a month for a year-only record", context => {
+  const { field, section } = formFixtures(context);
+  const profile = createEmptyProfile();
+  profile.education = [{ ...createEducationEntry(), startDate: "2022", endDate: "2025-11-03" }];
+  const group = section("Education");
+  const matches = mapFields([
+    field("Start month", group), field("Start year", group),
+    { ...field("Start date", group), type: "month" },
+    { ...field("End date", group), placeholder: "MM/YYYY" },
+    { ...field("End date", group), type: "month" },
+  ], profile);
+  assert.deepEqual(matches.map(match => match.value), ["2022", "11/2025", "2025-11"]);
+});

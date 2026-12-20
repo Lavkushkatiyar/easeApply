@@ -26,7 +26,11 @@ async function run() {
     await profile.waitForURL(url + "profile/index.html");
     await panel.getByText("Open profile", { exact: true }).waitFor();
     await profile.evaluate(() => chrome.storage.local.set({
-      userProfile: { firstName: "Test", lastName: "Applicant", email: "test@example.org" },
+      userProfile: { firstName: "Test", lastName: "Applicant", email: "test@example.org",
+        experience: [
+          { startDate: "2025-12-03", current: true, endDate: "2026-01-01" },
+          { startDate: "2025-01-03", endDate: "2025-11-28" },
+        ] },
     }));
     await form.bringToFront();
     await panel.getByText("1 field detected").waitFor();
@@ -54,6 +58,18 @@ async function run() {
     await see("1 field detected");
     await step("<h1>Information</h1><input><input>");
     await see("2 fields detected");
+    await step(`<h1>Dates</h1>
+      <section aria-label="Experience 1"><label>From<input type="month"></label><label>To<input type="month"></label></section>
+      <section aria-label="Experience 2"><label>From<input placeholder="MM/YYYY"></label>
+      <fieldset><legend>To</legend><label>Month<input></label><label>Year<input type="number"></label></fieldset></section>`);
+    await see("5 fields detected");
+    await click("Start Application");
+    await click("Autofill");
+    await see("4 of 5 fields filled");
+    await form.locator("input").last().focus();
+    await form.locator("input").last().blur();
+    assert.deepEqual(await form.locator("input").evaluateAll(inputs => inputs.map(input => input.value)),
+      ["2025-12", "", "01/2025", "11", "2025"]);
   } finally {
     await context.close();
   }

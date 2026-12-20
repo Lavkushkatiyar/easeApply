@@ -1,3 +1,4 @@
+import { dateControl, datePart } from "./date-controls";
 import type { DetectedField } from "./field-detector";
 import type { FactAnswer } from "../storage/fact-storage";
 
@@ -158,7 +159,10 @@ export const getFactQuestion = (
         return getGroupQuestion(element);
     }
 
-    return getLabel(field);
+    // Record-specific date fragments must never be learned or replayed as global facts.
+    const label = getLabel(field);
+    if (datePart(element, label) || dateControl(field, label) || ["date", "month"].includes(field.type)) return "";
+    return label;
 };
 
 const readAnswer = (

@@ -22,7 +22,15 @@ const generateFieldId = (
   element: FormElement,
 ): DetectedField => {
   const labels = Array.from(element.labels ?? [])
-    .map((label) => label.textContent?.trim() ?? "")
+    .map(label => {
+      if (!(element instanceof HTMLSelectElement) || !label.contains(element)) {
+        return label.textContent?.trim() ?? "";
+      }
+      // A wrapping label includes every option in its textContent.
+      const copy = label.cloneNode(true) as HTMLLabelElement;
+      copy.querySelector("select")?.remove();
+      return copy.textContent?.trim() ?? "";
+    })
     .filter((text) => text.length > 0)
     .join(" ");
 
