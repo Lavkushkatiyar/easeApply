@@ -85,11 +85,13 @@ const createMissingContainers = async (
             existing,
         );
 
-        if (!created) {
-            return getRepeatableContainers(section).length;
+        // The portal can remove a new row before the observer's promise resumes.
+        const currentCount = getRepeatableContainers(section).length;
+        if (!created || currentCount <= existing) {
+            return currentCount;
         }
 
-        existing = getRepeatableContainers(section).length;
+        existing = currentCount;
     }
 
     return existing;
