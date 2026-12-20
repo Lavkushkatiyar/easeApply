@@ -17,7 +17,7 @@ export function segmentLabel(element: DetectedField["element"], label: string): 
   if (!part) return label;
   for (let node: Element | null = element; node && node.tagName !== "FORM"; node = node.parentElement) {
     const id = normalizeText([node.id, node.getAttribute("data-automation-id")].join(" "));
-    const boundary = /\b(start|end|from|to) date\b/.exec(id)?.[1];
+    const boundary = /\b(start|end|from|to) (?:date|year|month)\b/.exec(id)?.[1];
     if (boundary) return boundary + " " + part;
     if (node === element) continue;
     // Never take a sibling date's label from a common row.
@@ -28,21 +28,32 @@ export function segmentLabel(element: DetectedField["element"], label: string): 
       node.querySelector(":scope > :is(label, legend)")?.textContent;
     const name = normalizeText(title ?? "");
     if (/^(from|to|start|end)( date)?$/.test(name)) return name + " " + part;
+    if (part === "year" && /^(from|to|start|end) year$/.test(name)) return name;
   }
   return label;
 }
 
 export function dateControl(field: DetectedField, label: string) {
-  const text = normalizeText(label);
+  const text = normalizeText(label)
+    .replace(/\byear yyyy$/, "year")
+    .replace(/\bstarting year$|\byear started$/, "start year")
+    .replace(/\bending year$|\byear ended$/, "end year");
   const match = /^(?:(employment|job|work|education|college|course|project) )?(start|end|from|to)(?: date)?(?: (month|year|mm|yyyy|mm yyyy|month year))?$/.exec(text);
   if (!match) return;
   const [, prefix, boundary, suffix] = match;
   const part = suffix || normalizeText(field.placeholder ?? "");
+  // Some forms label the controls simply From / To and express the format
+  // through a four-digit limit, numeric range or list of years.
+  const yearOnly = !suffix && field.type !== "date" && (
+    field.element.getAttribute("maxlength") === "4" ||
+    ["min", "max"].some(attr => /^\d{4}$/.test(field.element.getAttribute(attr) ?? "")) ||
+    field.options?.some(option => /^\d{4}$/.test(option.text.trim()))
+  );
   const key = ["start", "from"].includes(boundary) ? "start" : "end";
   const canonical = [prefix, key, "date"].filter(Boolean).join(" ");
   const format = field.type === "month" ? "native" :
     /^(mm|month)$/.test(part) ? "month" :
-    /^(yyyy|year)$/.test(part) ? "year" :
+    /^(yyyy|year|select year)$/.test(part) || yearOnly ? "year" :
     /^(mm yyyy|month year)$/.test(part) ? "combined" : "full";
   return { canonical, format };
 }
