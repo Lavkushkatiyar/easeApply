@@ -23,12 +23,16 @@ const sectionAliases: Record<
     education: {
         "start date": "educationStart",
         "end date": "educationEnd",
+        "from": "educationStart",
+        "to": "educationEnd",
         "name": "university",
     },
 
     experience: {
         "start date": "employmentStart",
         "end date": "employmentEnd",
+        "from": "employmentStart",
+        "to": "employmentEnd",
         "title": "jobTitle",
         "description": "responsibilities",
     },
@@ -39,6 +43,8 @@ const sectionAliases: Record<
         "description": "projectDescription",
         "start date": "projectStart",
         "end date": "projectEnd",
+        "from": "projectStart",
+        "to": "projectEnd",
         "technologies": "projectTechnologies",
         "github": "projectGithub",
         "url": "projectLiveUrl",
