@@ -20,7 +20,7 @@ import { createRepeatableMappings } from "./repeatable-mapper";
 import { prepareRepeatableSections } from "./repeatable-autofill";
 import { stopFactCapture, startFactCapture } from "./fact-capture";
 import { mapSavedFacts } from "./fact-mapper";
-import { attachResume, detectResumeInputs, type ResumePayload, type ResumeUploadResult } from "./resume-upload";
+import { attachmentRows, attachResume, detectResumeInputs, resumeState, type ResumePayload, type ResumeUploadResult } from "./resume-upload";
 
 declare global {
   interface Window {
@@ -48,6 +48,7 @@ export interface ExtensionResponse {
   focused?: boolean;
   resumeDetected?: boolean;
   resumeAttached?: boolean;
+  resumeConfirmed?: boolean;
   resumeError?: string;
   questions?: string[];
   error?: string;
@@ -96,11 +97,15 @@ const filledComboboxes = new WeakSet<DetectedField["element"]>();
 let lastReviewedField: DetectedField["element"] | undefined;
 
 const isFilled = (element: DetectedField["element"]): boolean =>
-  filledComboboxes.has(element) || hasFieldValue(element);
+  element instanceof HTMLInputElement && element.type === "file"
+    ? resumeState(element) === "confirmed"
+    : filledComboboxes.has(element) || hasFieldValue(element);
 
 const availableResumeInput = (fields: DetectedField[]): HTMLInputElement | undefined => {
   const inputs = detectResumeInputs(fields);
-  return inputs.length === 1 && !inputs[0].files?.length ? inputs[0] : undefined;
+  if (inputs.length !== 1) return;
+  const state = resumeState(inputs[0]);
+  return state === "empty" || state === "rejected" ? inputs[0] : undefined;
 };
 
 const summarizeFields = (
@@ -111,14 +116,16 @@ const summarizeFields = (
   const recognized = new Set(mappedFields.map(({ element }) => element));
   const resumeInput = availableResumeInput(fields);
   const questions = questionGroups(fields);
+  const attachments = attachmentRows(fields);
   if (resumeInput && resumeAvailable) recognized.add(resumeInput);
   return {
-    detectedCount: questions.length,
+    detectedCount: questions.length + attachments.length,
     resumeDetected: Boolean(resumeInput),
+    resumeConfirmed: attachments.some(row => row.filled) || detectResumeInputs(fields).some(isFilled),
     fields: questions.map(group => ({
       recognized: group.some(({ element }) => recognized.has(element)),
       filled: group.some(({ element }) => isFilled(element)),
-    })),
+    })).concat(attachments),
   };
 };
 
@@ -146,12 +153,12 @@ const handleFieldReview = async (message: ExtensionMessage): Promise<ExtensionRe
   return summarizeFields(fields, mappedFields, message.resumeAvailable);
 };
 
-const attachApplicationResume = (
+const attachApplicationResume = async (
   resume: ResumePayload,
   fields: DetectedField[],
-): ResumeUploadResult => {
+): Promise<ResumeUploadResult> => {
   try {
-    return attachResume(resume, fields);
+    return await attachResume(resume, fields);
   } catch {
     return { resumeAttached: false, error: "Resume attachment failed." };
   }
@@ -160,8 +167,8 @@ const attachApplicationResume = (
 const handleResumeUpload = async (message: ExtensionMessage): Promise<ExtensionResponse> => {
   if (!message.resume) return { error: "No saved resume found." };
 
+  const result = await attachApplicationResume(message.resume, detectApplicationFields());
   const fields = detectApplicationFields();
-  const result = attachApplicationResume(message.resume, fields);
   const profile = await getProfile();
   const mappedFields = await mapAnswers(fields, profile, message.predictions);
   return {
@@ -209,13 +216,13 @@ const handleAutofill = async (message: ExtensionMessage): Promise<ExtensionRespo
   });
 
   const resumeResult = message.resume && detectResumeInputs(fields).length
-    ? attachApplicationResume(message.resume, fields)
+    ? await attachApplicationResume(message.resume, fields)
     : undefined;
 
   captureManualAnswers(profile, message.predictions);
 
   return {
-    ...summarizeFields(fields, mappedFields, Boolean(message.resume)),
+    ...summarizeFields(resumeResult ? detectApplicationFields() : fields, mappedFields, Boolean(message.resume)),
     filledCount: filledCount + Number(Boolean(resumeResult?.resumeAttached)),
     resumeAttached: resumeResult?.resumeAttached,
     resumeError: resumeResult?.error,
@@ -231,7 +238,7 @@ const handleMessage = (
     const fields = detectApplicationFields();
 
     sendResponse({
-      detectedCount: questionGroups(fields).length,
+      detectedCount: questionGroups(fields).length + attachmentRows(fields).length,
       application: fields.length ? detectApplicationDetails() : undefined,
       resumeDetected: Boolean(availableResumeInput(fields)),
     });

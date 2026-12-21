@@ -1,3 +1,5 @@
+import { manualFileChange } from "./resume-upload";
+
 // A portal may replace the step without changing the URL, or mount its controls later.
 export function observeFormChanges(notify: (newStep: boolean) => void) {
   const readStep = () => {
@@ -47,7 +49,9 @@ export function observeFormChanges(notify: (newStep: boolean) => void) {
       const nodes = record.type === "attributes" ? [record.target] : [...record.addedNodes, ...record.removedNodes];
       const target = record.target instanceof Element ? record.target : record.target.parentElement;
       const choiceChanged = record.type !== "attributes" && target?.closest('button[aria-haspopup="listbox"]');
-      if (!choiceChanged && !nodes.some(node => node instanceof Element && (node.matches(controls) || node.querySelector(controls)))) continue;
+      const uploadChanged = target?.closest('[aria-labelledby~="Resume/CV-section"]') &&
+        (record.type !== "attributes" || record.attributeName === "data-automation-id");
+      if (!uploadChanged && !choiceChanged && !nodes.some(node => node instanceof Element && (node.matches(controls) || node.querySelector(controls)))) continue;
       if (record.attributeName !== "class" && record.attributeName !== "style") refreshRequired = true;
       scheduleRefresh();
     }
@@ -58,6 +62,7 @@ export function observeFormChanges(notify: (newStep: boolean) => void) {
   });
   document.addEventListener("change", event => {
     if (!event.isTrusted || !(event.target instanceof Element) || !event.target.matches(controls)) return;
+    if (event.target instanceof HTMLInputElement && event.target.type === "file") manualFileChange(event.target);
     refreshRequired = true;
     scheduleRefresh();
   }, true);

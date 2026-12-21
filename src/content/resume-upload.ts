@@ -16,17 +16,69 @@ export interface ResumeUploadResult {
     error?: string;
 }
 
+const CV_GROUP = '[aria-labelledby~="Resume/CV-section"]';
+const UPLOAD_ITEM = '[data-automation-id="file-upload-item"]';
+const ITEM_NAME = '[data-automation-id="file-upload-item-name"]';
+const SUCCESS = '[data-automation-id="file-upload-successful"]';
+const FAILURE = '[data-automation-id="file-upload-error"], [data-automation-id="file-upload-failed"], [data-automation-id="errorMessage"]';
+const uploading = new WeakSet<Element>();
+// Keep checking the filename on rescans, including after a timeout.
+const expectedFiles = new WeakMap<Element, string>();
+
+type UploadState = "empty" | "pending" | "rejected" | "confirmed";
+
+const activeGroup = (group: Element) =>
+    !group.closest('[hidden], [inert], [aria-hidden="true"]') && group.getClientRects().length > 0;
+
+function workdayState(group: Element): UploadState {
+    const expectedName = expectedFiles.get(group);
+    const items = Array.from(group.querySelectorAll(UPLOAD_ITEM));
+    // A successful sibling must not mask an incomplete upload.
+    if (!expectedName && items.length > 1) return "pending";
+    for (const item of items) {
+        const name = item.querySelector(ITEM_NAME)?.textContent?.trim();
+        if (!name || (expectedName && name !== expectedName)) continue;
+        if (item.querySelector(FAILURE)) return "rejected";
+        if (item.querySelector(SUCCESS)) return "confirmed";
+    }
+    if (group.querySelector(FAILURE)) return "rejected";
+    return items.length || uploading.has(group) ? "pending" : "empty";
+}
+
+export function manualFileChange(input: HTMLInputElement) {
+    const group = input.closest(CV_GROUP);
+    if (group) expectedFiles.delete(group);
+}
+
+export function resumeState(input: HTMLInputElement): UploadState {
+    const group = input.closest(CV_GROUP);
+    if (!group) return input.files?.length ? "confirmed" : "empty";
+    const state = workdayState(group);
+    return state === "empty" && input.files?.length ? "pending" : state;
+}
+
+// Some forms remove or disable their input once they show an attachment.
+export function attachmentRows(fields: DetectedField[]) {
+    return Array.from(document.querySelectorAll(CV_GROUP))
+        .filter(group => activeGroup(group) && group.querySelector(UPLOAD_ITEM) &&
+            !fields.some(field => field.type === "file" && group.contains(field.element)))
+        .map(group => ({ recognized: false, filled: workdayState(group) === "confirmed" }));
+}
+
 const isResumeField = (field: DetectedField): boolean => {
+    if (field.type !== "file") return false;
+    const group = field.element.closest(CV_GROUP);
+    if (group && !activeGroup(group)) return false;
+
     const label = normalizeText(
         field.label ||
         field.element.getAttribute("aria-label") ||
         `${field.name} ${field.id}`,
     );
 
-    return (
-        /\b(resume|résumé|cv|curriculum vitae)\b/.test(label) &&
-        !/\b(cover letter|portfolio|photo|certificate)\b/.test(label)
-    );
+    if (/\b(cover letter|portfolio|photo|certificate)\b/.test(label)) return false;
+    if (field.element.matches('[data-automation-id="file-upload-input-ref"]')) return Boolean(group);
+    return /\b(resume|résumé|cv|curriculum vitae)\b/.test(label);
 };
 
 export const detectResumeInputs = (
@@ -79,10 +131,34 @@ const acceptsFile = (
     });
 };
 
-export const attachResume = (
+// Workday may clear or replace the native input as soon as it starts uploading.
+// Only the matching item's own success marker confirms that the CV was accepted.
+function waitForWorkday(group: Element): Promise<ResumeUploadResult> {
+    return new Promise(resolve => {
+        const finish = (error?: string) => {
+            observer.disconnect();
+            clearTimeout(timer);
+            resolve({ resumeAttached: !error, error });
+        };
+        const check = () => {
+            const state = workdayState(group);
+            if (!expectedFiles.has(group)) return finish("CV selection changed. Check Resume/CV.");
+            if (state === "confirmed") finish();
+            if (state === "rejected") finish("Workday rejected the CV. Check the upload error and select a file manually.");
+        };
+        const observer = new MutationObserver(check);
+        const timer = setTimeout(() => finish(
+            "Workday did not confirm the CV in time. Check Resume/CV before retrying or selecting a file manually.",
+        ), 15000);
+        observer.observe(group, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["data-automation-id"] });
+        check();
+    });
+}
+
+export const attachResume = async (
     payload: ResumePayload,
     fields?: DetectedField[],
-): ResumeUploadResult => {
+): Promise<ResumeUploadResult> => {
     const inputs = detectResumeInputs(fields);
 
     if (inputs.length !== 1) {
@@ -94,11 +170,18 @@ export const attachResume = (
 
     const input = inputs[0];
 
-    if (input.files?.length) {
+    const group = input.closest(CV_GROUP);
+    const state = resumeState(input);
+    if (state === "pending") return { resumeAttached: false, error: "A CV upload is already pending. Check Resume/CV." };
+    if (state === "confirmed") {
         return {
             resumeAttached: false,
             error: "A resume is already attached.",
         };
+    }
+
+    if (group && state === "rejected" && group.querySelector(UPLOAD_ITEM)) {
+        return { resumeAttached: false, error: "Remove the rejected CV in Workday before retrying." };
     }
 
     const file = createResumeFile(payload);
@@ -114,12 +197,27 @@ export const attachResume = (
 
     transfer.items.add(file);
 
-    input.files = transfer.files;
+    if (group && uploading.has(group)) return { resumeAttached: false, error: "CV upload in progress." };
+    if (group) {
+        uploading.add(group);
+        expectedFiles.set(group, file.name);
+    }
+    try {
+        input.files = transfer.files;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+        if (group) {
+            const result = await waitForWorkday(group);
+            // Allow a retry after a failure without clearing a manual replacement.
+            if (!result.resumeAttached && input.files?.[0] === file) input.value = "";
+            return result;
+        }
 
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-
-    return {
-        resumeAttached: input.files?.[0]?.name === file.name,
-    };
+        const resumeAttached = input.files?.[0]?.name === file.name;
+        return resumeAttached ? { resumeAttached } : {
+            resumeAttached, error: "The form did not retain the CV. Select it manually.",
+        };
+    } finally {
+        if (group) uploading.delete(group);
+    }
 };
