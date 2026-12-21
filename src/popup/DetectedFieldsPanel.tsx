@@ -1,5 +1,5 @@
 import type { ApplicationDetails } from "../content/application-details";
-import type { FieldReview } from "../content/content";
+import type { FieldReview } from "../content/messages";
 
 export type PanelAction = "review" | "fill" | "focus" | "attach";
 

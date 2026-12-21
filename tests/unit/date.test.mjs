@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { nextDate, previousDate } from "../src/utils/date.ts";
+import { nextDate, previousDate } from "../../src/utils/date.ts";
 
 test("date range helpers move across leap days", () => {
   assert.equal(nextDate("2024-02-28"), "2024-02-29");

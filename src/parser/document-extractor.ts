@@ -85,12 +85,3 @@ export async function extractDocumentText(document: PDFDocumentProxy): Promise<s
 
     return pages.join("\n").trim();
 }
-
-export async function extractPdfText(file: Blob): Promise<string> {
-    const task = openPdf(await file.arrayBuffer());
-    try {
-        return await extractDocumentText(await task.promise);
-    } finally {
-        await task.destroy();
-    }
-}

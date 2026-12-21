@@ -11,7 +11,7 @@ import {
     getFactQuestion,
     getChoiceLabel,
     BLOCKED_QUESTIONS,
-} from "./fact-capture";
+} from "./fact-question";
 
 const CONTEXT_DEPENDENT_QUESTIONS =
     /\b(this company|this role|this position|this employer)\b/i;
