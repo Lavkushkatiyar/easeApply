@@ -96,6 +96,9 @@ export default function Popup() {
         setScanStatus("unavailable");
         return;
       }
+      if (refresh && session?.result.fields && session.result.resumeConfirmed !== response.resumeConfirmed) {
+        setNotice(response.resumeConfirmed ? "CV attached." : "");
+      }
       const completed = session?.completed ?? false;
       sessions.current.set(tab.id, { ...target, predictions, result: response, completed });
       scannedDocument.current = { tabId: tab.id, ...target, predictions };
@@ -231,6 +234,7 @@ export default function Popup() {
         return;
       }
 
+      if (message.resume) setNotice("Attaching CV. Waiting for confirmation…");
       const response: ExtensionResponse = await chrome.tabs.sendMessage(scanned.tabId, message, target);
       if (request !== scanRequest.current) return;
       if (response.error || !Array.isArray(response.fields)) {

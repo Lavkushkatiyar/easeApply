@@ -88,6 +88,69 @@ async function run() {
     await form.waitForFunction(() => document.activeElement === document.querySelectorAll("button")[1]);
     await form.locator("button").nth(1).evaluate(button => { button.textContent = "Yes"; });
     await see("2 of 4 filled");
+
+    const uploadStep = async title => {
+      await step(`<h1>${title}</h1><section aria-labelledby="Resume/CV-section">
+        <h3 id="Resume/CV-section">Resume/CV</h3>
+        <input hidden type="file" accept=".pdf" data-automation-id="file-upload-input-ref">
+        <div id="items"></div></section>
+        <input hidden type="file" data-automation-id="file-upload-input-ref" aria-label="Cover letter">`);
+      await form.locator("section input").evaluate(input => {
+        input.onchange = () => {
+          input.dataset.changes = String(Number(input.dataset.changes || 0) + 1);
+          input.dataset.filename = input.files[0].name;
+          input.value = "";
+        };
+      });
+      await click("Start Application");
+      await see("0 of 1 filled");
+    };
+    const item = (name, status) => `<div data-automation-id="file-upload-item">
+      <span data-automation-id="file-upload-item-name">${name}</span>
+      <span data-automation-id="file-upload-${status}"></span></div>`;
+    const showItems = html => form.locator("#items").evaluate((root, content) => { root.innerHTML = content; }, html);
+    await uploadStep("CV upload");
+    await click("Attach CV");
+    await see("No saved CV found. Add one in your profile.");
+    const pdf = await form.pdf();
+    await profile.locator('#cv input[type="file"]').setInputFiles({ name: "test.pdf", mimeType: "application/pdf", buffer: pdf });
+    await profile.getByText("test.pdf", { exact: true }).first().waitFor();
+    await click("Rescan");
+    await click("Autofill");
+    await form.waitForSelector('input[data-filename="test.pdf"]', { state: "attached" });
+    await showItems(item("other.pdf", "successful") + item("test.pdf", "pending"));
+    await form.waitForTimeout(350);
+    await see("Attaching CV. Waiting for confirmation…");
+    assert.equal(await form.locator("section input").getAttribute("data-changes"), "1");
+    await form.locator("section input").evaluate(input => input.remove());
+    await showItems(item("test.pdf", "successful"));
+    await see("CV attached.");
+    await see("1 of 1 field filled");
+    assert.equal(await panel.getByText("Attach CV", { exact: true }).count(), 0);
+
+    await uploadStep("Retry upload");
+    await click("Attach CV");
+    await form.waitForSelector('input[data-changes="1"]', { state: "attached" });
+    await showItems(item("test.pdf", "failed"));
+    await panel.getByText(/Workday rejected/).waitFor();
+    await showItems("");
+    await click("Attach CV");
+    await form.waitForSelector('input[data-changes="2"]', { state: "attached" });
+    await showItems(item("test.pdf", "successful"));
+    await see("CV attached.");
+    await click("Rescan");
+    await see("1 of 1 filled");
+    assert.equal(await panel.getByText("Attach CV", { exact: true }).count(), 0);
+
+    await uploadStep("Slow upload");
+    await click("Attach CV");
+    await form.waitForSelector('input[data-changes="1"]', { state: "attached" });
+    await showItems(item("other.pdf", "successful"));
+    await panel.getByText(/did not confirm/).waitFor({ timeout: 20000 });
+    await see("0 of 1 filled");
+    await showItems(item("test.pdf", "successful"));
+    await see("1 of 1 filled");
+    await see("CV attached.");
   } finally {
     await context.close();
   }
