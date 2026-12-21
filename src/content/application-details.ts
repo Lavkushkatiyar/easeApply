@@ -2,16 +2,22 @@ export interface ApplicationDetails {
   title: string;
   company: string;
 }
+interface JobHeaderSelectors {
+  header: string;
+  roleTitle: string;
+  companyName: string;
+}
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+
+const isRecord = (value: unknown): value is Record<string, unknown> => {
   return typeof value === "object" && value !== null;
 }
 
-function readText(value: unknown): string {
+const readText = (value: unknown): string => {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function collectPostings(value: unknown, postings: ApplicationDetails[]): void {
+const collectPostings = (value: unknown, postings: ApplicationDetails[]): void => {
   if (Array.isArray(value)) {
     for (const entry of value) collectPostings(entry, postings);
     return;
@@ -29,8 +35,38 @@ function collectPostings(value: unknown, postings: ApplicationDetails[]): void {
   collectPostings(value["@graph"], postings);
   collectPostings(value.mainEntity, postings);
 }
+const jobHeaderSelectorsByHostname = new Map<string, JobHeaderSelectors>([
+  ["wellfound.com", {
+    header: 'div:has(> h4[class*="styles_jobTitle__"])',
+    roleTitle: ':scope > h4[class*="styles_jobTitle__"]',
+    companyName: 'h3[class*="styles_startupName__"] a[href^="/company/"]',
+  }],
+]);
 
-export function detectApplicationDetails(root: ParentNode = document): ApplicationDetails | undefined {
+const readJobDetailsFromHeader = (page: Document): ApplicationDetails | undefined => {
+  const hostname = page.location?.hostname.replace(/^www\./, "");
+  const selectors = hostname ? jobHeaderSelectorsByHostname.get(hostname) : undefined;
+  if (!selectors) return undefined;
+
+  let jobDetails: ApplicationDetails | undefined;
+
+  for (const jobHeader of page.querySelectorAll(selectors.header)) {
+    if (!jobHeader.getClientRects().length) continue;
+
+    const roleTitle = readText(jobHeader.querySelector(selectors.roleTitle)?.textContent);
+    const companyName = readText(jobHeader.querySelector(selectors.companyName)?.textContent);
+    if (!roleTitle || !companyName) continue;
+
+    if (jobDetails && (jobDetails.title !== roleTitle || jobDetails.company !== companyName)) {
+      return undefined;
+    }
+
+    jobDetails = { title: roleTitle, company: companyName };
+  }
+
+  return jobDetails;
+};
+export const detectApplicationDetails = (root: Document = document): ApplicationDetails | undefined => {
   const postings: ApplicationDetails[] = [];
 
   for (const script of root.querySelectorAll('script[type="application/ld+json"]')) {
@@ -42,7 +78,11 @@ export function detectApplicationDetails(root: ParentNode = document): Applicati
   }
 
   const [first] = postings;
-  if (first && postings.every(({ title, company }) => title === first.title && company === first.company)) {
-    return first;
-  }
-}
+  const metadata = first && postings.every(
+    ({ title, company }) => title === first.title && company === first.company,
+  ) ? first : undefined;
+
+  if (metadata?.title && metadata.company) return metadata;
+
+  return readJobDetailsFromHeader(root) ?? metadata;
+};

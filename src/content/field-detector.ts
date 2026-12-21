@@ -17,6 +17,18 @@ export interface DetectedField {
   required: boolean;
 }
 
+const readWrappingTextareaLabel = (textarea: HTMLTextAreaElement): string => {
+  const wrappingLabel = textarea.closest("label");
+  if (!wrappingLabel) return "";
+
+  const controls = wrappingLabel.querySelectorAll("input, textarea, select, button");
+  if (controls.length !== 1 || controls[0] !== textarea) return "";
+
+  const labelCopy = wrappingLabel.cloneNode(true) as HTMLLabelElement;
+  labelCopy.querySelector("textarea")?.remove();
+
+  return labelCopy.textContent?.replace(/\s+/g, " ").trim() ?? "";
+};
 
 const generateFieldId = (
   element: FormElement,
@@ -51,18 +63,24 @@ const generateFieldId = (
     id: element.id,
     name: element.name,
     placeholder: element.getAttribute("placeholder") ?? "",
-    label: (element instanceof HTMLButtonElement &&
-      element.closest("fieldset")?.querySelector(":scope > legend")?.textContent?.trim()) || labelledBy || labels,
-    required: element.getAttribute("aria-required") === "true" ||
-      (!(element instanceof HTMLButtonElement) && element.required),
+    label:
+      (element instanceof HTMLButtonElement &&
+        element.closest("fieldset")?.querySelector(":scope > legend")?.textContent?.trim()) ||
+      labelledBy ||
+      labels ||
+      (element instanceof HTMLTextAreaElement
+        ? element.getAttribute("aria-label")?.trim() || readWrappingTextareaLabel(element)
+        : ""),
     isCombobox: isCombobox(element),
     options:
       element instanceof HTMLSelectElement
         ? Array.from(element.options).map((option) => ({
-            text: option.text,
-            value: option.value,
-          }))
+          text: option.text,
+          value: option.value,
+        }))
         : [],
+    required: element.getAttribute("aria-required") === "true" ||
+      (!(element instanceof HTMLButtonElement) && element.required),
   };
   return field;
 };

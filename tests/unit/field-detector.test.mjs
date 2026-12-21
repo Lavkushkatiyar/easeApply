@@ -23,3 +23,35 @@ test("scans the supplied root and collects accessible labels, options, and requi
   assert.equal(email.required, true);
   assert.deepEqual(skills.options, [{ text: "JavaScript", value: "js" }]);
 });
+
+test("recovers a textarea question from a wrapping label with a mismatched for attribute", context => {
+  formFixtures(context);
+  const question = "What interests you about working for this company?";
+  const textarea = Object.assign(new HTMLTextAreaElement(), {
+    tagName: "TEXTAREA",
+    id: "form-input--customQuestionAnswers[24103][answer]",
+    labels: [],
+    getAttribute: () => null,
+    ownerDocument: { getElementById: () => null },
+    textContent: "Default answer text",
+  });
+  const wrappingLabel = {
+    htmlFor: "form-input--undefined",
+    querySelectorAll: () => [textarea],
+    cloneNode() {
+      const clone = {
+        textContent: `\n  ${question}\n  ${textarea.textContent}`,
+        querySelector: () => ({
+          remove: () => { clone.textContent = `\n  ${question}\n`; },
+        }),
+      };
+      return clone;
+    },
+  };
+  textarea.closest = selector => selector === "label" ? wrappingLabel : null;
+
+  const [field] = detectFormFields({ querySelectorAll: () => [textarea] });
+
+  assert.equal(field.label, question);
+  assert.equal(textarea.textContent, "Default answer text");
+});
