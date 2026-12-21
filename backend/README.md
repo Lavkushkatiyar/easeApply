@@ -1,6 +1,6 @@
 # Application drafting API
 
-This standalone Express service uses Node.js 22.9 or later. It exposes one route, `POST /api/application-drafts`, and calls `nvidia/nemotron-3.5-super-vl:free` through OpenRouter. The request and draft are validated with Zod.
+This standalone Express service uses Node.js 22.9 or later. It exposes one route, `POST /api/application-drafts`, and calls the configured `OPENROUTER_MODEL`. The environment template selects `nvidia/nemotron-3.5-super-vl:free`. The request and draft are validated with Zod.
 
 ## Run locally
 
@@ -12,7 +12,35 @@ curl --fail-with-body http://127.0.0.1:3001/api/application-drafts \
   --data '{"application":{"title":"Backend Intern","company":"Example Company"},"question":"What interests you about working for this company?","companySummary":"It builds hospital operations software."}'
 ```
 
-The endpoint returns `{ "answer": "..." }`. `companySummary` is optional. Send only public job information. The API rejects applicant-profile fields because [NVIDIA's free endpoint](https://openrouter.ai/nvidia/nemotron-3.5-super-vl:free) asks callers to keep personal and confidential information out of requests. Add any personal details locally when reviewing the starter draft.
+The endpoint returns `{ "answer": "..." }`. `companySummary` and `roleSummary` are optional public excerpts. The app uses their details to give the draft a specific reason for applying. [NVIDIA's free endpoint](https://openrouter.ai/nvidia/nemotron-3.5-super-vl:free) asks callers to keep personal and confidential information out of requests.
+
+## Draft from selected applicant experience
+
+For profile-based drafting, set `OPENROUTER_MODEL=openai/gpt-4o-mini` and `ALLOW_APPLICANT_CONTEXT=true` in the backend environment, then restart. Use a model with an endpoint that supports structured output and [OpenRouter's zero-data-retention routing](https://openrouter.ai/docs/guides/routing/provider-selection). If no eligible endpoint is available, the request fails.
+
+With the applicant's permission, add only job-relevant experience to the existing request. For example:
+
+```json
+{
+  "application": { "title": "Backend Intern", "company": "Example Company" },
+  "question": "What interests you about working for this company?",
+  "companySummary": "It builds hospital operations software.",
+  "roleSummary": "Build APIs for hospital teams.",
+  "applicant": {
+    "skills": ["Python"],
+    "experience": [],
+    "projects": [
+      {
+        "title": "Inventory tracker",
+        "description": "Built an API for tracking equipment.",
+        "technologies": ["Python"]
+      }
+    ]
+  }
+}
+```
+
+Work entries use `jobTitle` and a `responsibilities` array. The request accepts up to three projects and three work entries. Put contact details and confidential work in neither the request fields nor the public summaries.
 
 ## Host it
 
