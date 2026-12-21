@@ -28,3 +28,39 @@ test("rejects blank or malformed tool arguments", async () => {
     await assert.rejects(draftApplicationAnswer(mockProvider, draftInput), ZodError);
   }
 });
+
+test("includes saved project and work evidence only when requested", async context => {
+  let profileReads = 0;
+  globalThis.chrome = { storage: { local: { async get() {
+    profileReads++;
+    return { userProfile: {
+      firstName: "Sam", email: "example@example.com", skills: ["Python"],
+      experience: [{ company: "Previous employer", jobTitle: "Developer", responsibilities: ["Built an API"] }],
+      projects: [{
+        title: "Inventory tracker", description: "Tracked equipment", technologies: ["Python"],
+        githubUrl: "https://example.com/private-repo",
+      }],
+    } };
+  } } } };
+  context.after(() => { delete globalThis.chrome; });
+
+  const publicInput = { application: draftInput.application, question: draftInput.question };
+  const calls = [];
+  const provider = { async callDraftTool(input) {
+    calls.push(input);
+    return { answer: "I would like to work on hospital software." };
+  } };
+
+  await draftApplicationAnswer(provider, publicInput);
+  assert.equal(profileReads, 0);
+  await draftApplicationAnswer(provider, publicInput, { useSavedProfile: true });
+  assert.equal(profileReads, 1);
+  assert.deepEqual(calls, [publicInput, {
+    ...publicInput,
+    applicant: {
+      skills: ["Python"],
+      experience: [{ jobTitle: "Developer", responsibilities: ["Built an API"] }],
+      projects: [{ title: "Inventory tracker", description: "Tracked equipment", technologies: ["Python"] }],
+    },
+  }]);
+});
