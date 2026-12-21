@@ -32,3 +32,26 @@ test("falls back when a page has no job metadata or lists several different role
   ]));
   assert.equal(detectApplicationDetails(page), undefined);
 });
+
+test("reads the role and company from a visible Wellfound application header without job metadata", () => {
+  const visibleHeader = {
+    getClientRects: () => [{}],
+    querySelector(selector) {
+      if (selector === ':scope > h4[class*="styles_jobTitle__"]') return { textContent: " Backend Intern " };
+      if (selector === 'h3[class*="styles_startupName__"] a[href^="/company/"]') return { textContent: " EaseOps " };
+      return null;
+    },
+  };
+  const hiddenHeader = { getClientRects: () => [] };
+  const page = {
+    location: { hostname: "wellfound.com" },
+    querySelectorAll(selector) {
+      return selector === 'div:has(> h4[class*="styles_jobTitle__"])' ? [hiddenHeader, visibleHeader] : [];
+    },
+  };
+
+  assert.deepEqual(detectApplicationDetails(page), {
+    title: "Backend Intern",
+    company: "EaseOps",
+  });
+});
