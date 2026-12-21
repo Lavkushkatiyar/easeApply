@@ -1,12 +1,13 @@
 import { timingSafeEqual } from "node:crypto";
 import express from "express";
-import { draftRequestSchema } from "./contracts.js";
+import { draftRequestSchema, draftRequestWithApplicantSchema } from "./contracts.js";
 import { DraftProviderError } from "./openrouter.js";
 
-export function createApp({ requestDraft, accessToken }) {
+export const createApp = ({ requestDraft, accessToken, allowApplicantContext = false }) => {
   const app = express();
   app.disable("x-powered-by");
   const expectedAuthorization = accessToken ? Buffer.from(`Bearer ${accessToken}`) : undefined;
+  const requestSchema = allowApplicantContext ? draftRequestWithApplicantSchema : draftRequestSchema;
 
   app.post("/api/application-drafts", (req, res, next) => {
     res.set("Cache-Control", "no-store");
@@ -20,9 +21,12 @@ export function createApp({ requestDraft, accessToken }) {
   }, express.json({ limit: "16kb" }), async (req, res) => {
     if (!req.is("application/json")) return res.status(415).json({ error: "Use application/json." });
 
-    const input = draftRequestSchema.safeParse(req.body);
+    const input = requestSchema.safeParse(req.body);
     if (!input.success) {
-      return res.status(400).json({ error: "Supply the public job title, company, question, and optional company summary." });
+      if (!allowApplicantContext && req.body?.applicant !== undefined) {
+        return res.status(400).json({ error: "Applicant context is disabled for this backend." });
+      }
+      return res.status(400).json({ error: "Check the job details and the format of any supplied context." });
     }
 
     return res.json(await requestDraft(input.data));
@@ -38,4 +42,4 @@ export function createApp({ requestDraft, accessToken }) {
   });
 
   return app;
-}
+};
