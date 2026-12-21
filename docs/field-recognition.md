@@ -1,6 +1,6 @@
 # ApplyEase V1 field recognition
 
-Use Node 24. From the project root on Linux, run
+Use Node 22 as specified in the repository’s .nvmrc file. From the project root on Linux, run
 
 ```sh
 ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm ci

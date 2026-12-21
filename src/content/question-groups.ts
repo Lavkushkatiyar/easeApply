@@ -1,4 +1,4 @@
-import { getChoiceGroup } from "./fact-capture";
+import { getChoiceGroup } from "./fact-question";
 import type { DetectedField } from "./field-detector";
 
 // Keep individual controls for filling and capture, but review a group only once.
