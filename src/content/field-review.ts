@@ -82,7 +82,13 @@ export const summarizeFields = (
   const resumeInput = availableResumeInput(inputs);
   const questions = questionGroups(fields);
   const attachments = attachmentRows(fields);
-  const draftFillAvailable = isWellfoundHostname(document.location?.hostname);
+  const draftCounts = new Map<string, number>();
+  if (isWellfoundHostname(document.location?.hostname)) {
+    for (const field of fields) {
+      const question = getDraftQuestion(field);
+      if (question) draftCounts.set(question, (draftCounts.get(question) ?? 0) + 1);
+    }
+  }
   if (resumeInput && resumeAvailable) recognized.add(resumeInput);
   return {
     detectedCount: questions.length + attachments.length,
@@ -96,7 +102,7 @@ export const summarizeFields = (
         recognized: matched,
         filled,
         ...(draftQuestion && { draftQuestion }),
-        ...(draftQuestion && draftFillAvailable && { draftFillAvailable }),
+        ...(draftQuestion && draftCounts.get(draftQuestion) === 1 && { draftFillAvailable: true }),
       };
     }).concat(attachments),
   };

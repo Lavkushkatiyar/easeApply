@@ -1,7 +1,7 @@
 import type { ApplicationDetails } from "../content/application-details";
 import type { FieldReview } from "../content/messages";
 
-export type PanelAction = "review" | "fill" | "focus" | "attach" | "fillDraft";
+export type PanelAction = "review" | "fill" | "focus" | "attach";
 
 interface DetectedFieldsPanelProps {
   application?: ApplicationDetails;
@@ -10,6 +10,7 @@ interface DetectedFieldsPanelProps {
   resumeDetected: boolean;
   completed: boolean;
   notice: string;
+  canDraft: boolean;
   onAutofill: () => void;
   onRescan: () => void;
   onReviewRemaining: () => void;
@@ -17,7 +18,7 @@ interface DetectedFieldsPanelProps {
 }
 
 export function DetectedFieldsPanel({
-  application, fields, action, completed, resumeDetected, notice, onAutofill, onRescan,
+  application, fields, action, completed, resumeDetected, notice, canDraft, onAutofill, onRescan,
   onReviewRemaining, onAttachResume,
 }: DetectedFieldsPanelProps) {
   const context = [application?.title, application?.company].filter(Boolean).join(" · ");
@@ -25,7 +26,7 @@ export function DetectedFieldsPanel({
   const filled = fields.filter(field => field.filled).length;
   const remaining = fields.length - filled;
   const fillable = fields.filter(field => field.recognized && !field.filled).length;
-  const canFill = fillable > 0;
+  const canFill = fillable > 0 || canDraft;
 
   return (
     <section className="application-panel" aria-labelledby="detected-fields-title">

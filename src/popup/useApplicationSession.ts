@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { DraftFillRequest, ExtensionResponse } from "../content/messages";
+import type { ExtensionResponse } from "../content/messages";
 import { getResume } from "../storage/resume-storage";
+import { autofillApplicationDrafts, autofillDraftQuestions } from "./application-draft";
 import { prepareRequest, type ApplicationTarget } from "./application-request";
+import { createDraftProvider } from "./draft-client";
 import type { PanelAction } from "./DetectedFieldsPanel";
 import type { ScanStatus } from "./IdlePanel";
 
@@ -25,7 +27,7 @@ interface ApplicationSession extends ApplicationTarget {
   completed: boolean;
 }
 
-export function useApplicationSession() {
+export function useApplicationSession(draftEndpoint?: string) {
   const [current, setCurrent] = useState<ApplicationSession>();
   const [action, setAction] = useState<PanelAction | null>(null);
   const [answerSaved, setAnswerSaved] = useState(false);
@@ -39,6 +41,7 @@ export function useApplicationSession() {
   const active = useRef<number | undefined>(undefined);
   const busy = useRef(false);
   const pending = useRef(false);
+  const draftRequest = useRef<AbortController | null>(null);
 
   const showSession = useCallback((session: ApplicationSession) => {
     sessions.current.set(session.tabId, session);
@@ -48,6 +51,7 @@ export function useApplicationSession() {
   const scanActiveTab = useCallback(async (refresh = false): Promise<void> => {
     const request = ++scanRequest.current;
     if (!refresh) {
+      draftRequest.current?.abort();
       setScanStatus("scanning");
       setNotice("");
       setAnswerSaved(false);
@@ -124,6 +128,7 @@ export function useApplicationSession() {
     void scanActiveTab();
     return () => {
       scanRequest.current++;
+      draftRequest.current?.abort();
       chrome.runtime.onMessage.removeListener(onChange);
       chrome.tabs.onRemoved.removeListener(remove);
       chrome.tabs.onActivated.removeListener(onActivated);
@@ -131,7 +136,7 @@ export function useApplicationSession() {
     };
   }, [scanActiveTab]);
 
-  const handleAction = async (nextAction: PanelAction, draft?: DraftFillRequest): Promise<void> => {
+  const handleAction = async (nextAction: PanelAction): Promise<void> => {
     const scanned = current;
     if (busy.current || !scanned || scanStatus !== "ready") return;
 
@@ -142,7 +147,7 @@ export function useApplicationSession() {
     setNotice("");
 
     try {
-      const { message, notices } = await prepareRequest(nextAction, scanned, Boolean(scanned.result.resumeDetected), draft);
+      const { message, notices } = await prepareRequest(nextAction, scanned, Boolean(scanned.result.resumeDetected));
       const tab = await getActiveTab();
       if (request !== scanRequest.current) return;
       if (tab?.id !== scanned.tabId) {
@@ -162,13 +167,40 @@ export function useApplicationSession() {
         return;
       }
 
+      let result = response;
+      const questions = nextAction === "fill" && draftEndpoint ? autofillDraftQuestions(response) : [];
+      if (draftEndpoint && response.application && questions.length) {
+        const controller = new AbortController();
+        draftRequest.current = controller;
+        setNotice("Drafting application answer…");
+        try {
+          const provider = createDraftProvider(draftEndpoint, controller.signal);
+          const drafted = await autofillApplicationDrafts(provider, response.application, questions, controller.signal, async draft => {
+            const activeTab = await getActiveTab();
+            if (request !== scanRequest.current || controller.signal.aborted || activeTab?.id !== scanned.tabId) {
+              return { error: "Application tab changed. Autofill the answer on the original tab." };
+            }
+            return chrome.tabs.sendMessage(scanned.tabId, {
+              type: "FILL_DRAFT", draft, predictions: message.predictions, resumeAvailable: Boolean(message.resume),
+            }, target);
+          });
+          if (drafted.review) result = { ...response, ...drafted.review };
+          notices.push(...drafted.notices);
+        } catch (error) {
+          notices.push(error instanceof Error ? error.message : "Could not generate an application answer.");
+        } finally {
+          if (draftRequest.current === controller) draftRequest.current = null;
+        }
+        if (request !== scanRequest.current) return;
+      }
+
       showSession({
         ...scanned,
         predictions: message.predictions ?? {},
         result: {
-          ...response,
-          application: nextAction === "review" ? response.application : scanned.result.application,
-          detectedCount: response.fields.length,
+          ...result,
+          application: nextAction === "review" || nextAction === "fill" ? response.application : scanned.result.application,
+          detectedCount: result.fields?.length ?? response.fields.length,
         },
         completed: scanned.completed || nextAction === "fill",
       });
@@ -176,7 +208,6 @@ export function useApplicationSession() {
       if (response.resumeError) notices.push(response.resumeError);
       if (response.resumeAttached) notices.push("CV attached.");
       if (response.focused) notices.push("Moved to the next empty field on the application.");
-      if (nextAction === "fillDraft" && response.filledCount) notices.push("Draft inserted. Review it on Wellfound.");
       setNotice(notices.join(" "));
 
       if (nextAction === "fill") setAnswerSaved(false);

@@ -8,12 +8,10 @@ interface ApplicationDraftPanelProps {
   application: ApplicationDetails;
   endpoint: string;
   questions: string[];
-  fillableQuestions: string[];
   action: PanelAction | null;
-  onFillDraft: (question: string, answer: string) => void;
 }
 
-export function ApplicationDraftPanel({ application, endpoint, questions, fillableQuestions, action, onFillDraft }: ApplicationDraftPanelProps) {
+export function ApplicationDraftPanel({ application, endpoint, questions, action }: ApplicationDraftPanelProps) {
   const [question, setQuestion] = useState(questions[0]);
   const [answer, setAnswer] = useState<string>();
   const [error, setError] = useState("");
@@ -51,7 +49,7 @@ export function ApplicationDraftPanel({ application, endpoint, questions, fillab
       {questions.length > 1 ? (
         <label>
           Question
-          <select value={question} disabled={busy || action === "fillDraft"} onChange={event => {
+          <select value={question} disabled={busy || action !== null} onChange={event => {
             setQuestion(event.target.value);
             setAnswer(undefined);
             setError("");
@@ -66,20 +64,10 @@ export function ApplicationDraftPanel({ application, endpoint, questions, fillab
       </button>
       {error && <p className="application-notice" role="alert">{error}</p>}
       {answer !== undefined && (
-        <>
-          <label>
-            Review draft
-            <textarea rows={6} value={answer} disabled={action === "fillDraft"}
-              onChange={event => setAnswer(event.target.value)} />
-          </label>
-          {fillableQuestions.includes(question) && (
-            <button type="button" className="panel-button application-button"
-              disabled={busy || action !== null || !answer.trim()}
-              onClick={() => onFillDraft(question, answer)}>
-              {action === "fillDraft" ? "Filling…" : "Fill draft"}
-            </button>
-          )}
-        </>
+        <label>
+          Review draft
+          <textarea rows={6} value={answer} onChange={event => setAnswer(event.target.value)} />
+        </label>
       )}
     </section>
   );

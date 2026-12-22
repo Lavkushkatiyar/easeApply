@@ -125,8 +125,10 @@ export const handleAutofill = async (message: ExtensionMessage): Promise<Extensi
 
   captureManualAnswers(profile, message.predictions);
 
+  const currentFields = detectApplicationFields();
   return {
-    ...summarizeFields(resumeResult ? detectApplicationFields() : fields, mappedFields, Boolean(message.resume)),
+    ...summarizeFields(currentFields, mappedFields, Boolean(message.resume)),
+    application: currentFields.length ? detectApplicationDetails() : undefined,
     filledCount: filledCount + Number(Boolean(resumeResult?.resumeAttached)),
     resumeAttached: resumeResult?.resumeAttached,
     resumeError: resumeResult?.error,
