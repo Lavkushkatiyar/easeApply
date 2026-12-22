@@ -1,7 +1,7 @@
 import type { ApplicationDetails } from "../content/application-details";
 import type { FieldReview } from "../content/messages";
 
-export type PanelAction = "review" | "fill" | "focus" | "attach";
+export type PanelAction = "review" | "fill" | "focus" | "attach" | "fillDraft";
 
 interface DetectedFieldsPanelProps {
   application?: ApplicationDetails;

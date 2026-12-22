@@ -1,32 +1,22 @@
-import { timingSafeEqual } from "node:crypto";
 import express from "express";
-import { draftRequestSchema, draftRequestWithApplicantSchema } from "./contracts.js";
+import { draftRequestSchema } from "./contracts.js";
 import { DraftProviderError } from "./openrouter.js";
 
-export const createApp = ({ requestDraft, accessToken, allowApplicantContext = false }) => {
+export const createApp = ({ requestDraft }) => {
   const app = express();
   app.disable("x-powered-by");
-  const expectedAuthorization = accessToken ? Buffer.from(`Bearer ${accessToken}`) : undefined;
-  const requestSchema = allowApplicantContext ? draftRequestWithApplicantSchema : draftRequestSchema;
-
-  app.post("/api/application-drafts", (req, res, next) => {
+  app.post("/api/application-drafts", express.json({ limit: "16kb" }), async (req, res) => {
     res.set("Cache-Control", "no-store");
-    if (!expectedAuthorization) return next();
-
-    const authorization = Buffer.from(req.get("Authorization") ?? "");
-    if (authorization.length !== expectedAuthorization.length || !timingSafeEqual(authorization, expectedAuthorization)) {
-      return res.status(401).set("WWW-Authenticate", "Bearer").json({ error: "A valid draft access token is required." });
-    }
-    return next();
-  }, express.json({ limit: "16kb" }), async (req, res) => {
     if (!req.is("application/json")) return res.status(415).json({ error: "Use application/json." });
 
-    const input = requestSchema.safeParse(req.body);
+    const input = draftRequestSchema.safeParse(req.body);
     if (!input.success) {
-      if (!allowApplicantContext && req.body?.applicant !== undefined) {
-        return res.status(400).json({ error: "Applicant context is disabled for this backend." });
-      }
-      return res.status(400).json({ error: "Check the job details and the format of any supplied context." });
+      const fields = [...new Set(input.error.issues.map(issue => issue.path.join(".")).filter(Boolean))];
+      return res.status(400).json({
+        code: "INVALID_DRAFT_REQUEST",
+        error: "Check the job details and question.",
+        fields,
+      });
     }
 
     return res.json(await requestDraft(input.data));

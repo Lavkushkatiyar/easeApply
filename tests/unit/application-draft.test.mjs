@@ -8,7 +8,6 @@ const draftInput = {
   application: { title: "Backend Intern", company: "EaseOps" },
   question: "What interests you about working for this company?",
   companySummary: "EaseOps builds software for hospital operations.",
-  applicant: { skills: ["Python"], experience: [], projects: [] },
 };
 
 test("sends the application context and returns the validated draft", async () => {
@@ -30,7 +29,19 @@ test("rejects blank or malformed tool arguments", async () => {
   }
 });
 
-test("includes saved project and work evidence only when requested", async context => {
+test("reports invalid draft request fields", async () => {
+  const url = "https://drafts.example.com/api/application-drafts";
+  const signal = new AbortController().signal;
+  const provider = createDraftProvider(url, signal, async () => Response.json({
+    code: "INVALID_DRAFT_REQUEST", fields: ["application.title"],
+  }, { status: 400 }));
+  await assert.rejects(
+    draftApplicationAnswer(provider, draftInput),
+    /rejected these fields: application\.title/,
+  );
+});
+
+test("adds the relevant project locally and sends only public job details", async context => {
   let profileReads = 0;
   const otherProjects = ["Meal planner", "Image gallery", "Calendar"].map(title => ({
     title, description: "Created a mobile layout", technologies: ["CSS"],
@@ -48,31 +59,29 @@ test("includes saved project and work evidence only when requested", async conte
   } } } };
   context.after(() => { delete globalThis.chrome; });
 
-  const publicInput = { application: draftInput.application, question: draftInput.question };
   const calls = [];
   const endpoint = "https://drafts.example.com/api/application-drafts";
-  const provider = createDraftProvider(endpoint, "pilot-token", new AbortController().signal, async (url, request) => {
+  const provider = createDraftProvider(endpoint, new AbortController().signal, async (url, request) => {
     assert.equal(url.href, endpoint);
-    assert.equal(request.headers.Authorization, "Bearer pilot-token");
+    assert.deepEqual(request.headers, { "Content-Type": "application/json" });
     assert.equal(request.redirect, "error");
     calls.push(JSON.parse(request.body));
-    return Response.json({ answer: "I would like to work on hospital software." });
+    return Response.json({ answer: "I like the focus on hospital operations. [[APPLICANT_EXAMPLE]]. I'd like to bring that experience to this role." });
   });
 
-  await draftApplicationAnswer(provider, publicInput);
-  assert.equal(profileReads, 0);
-  await draftApplicationAnswer(provider, publicInput, { useSavedProfile: true });
+  const draft = await draftApplicationAnswer(provider, draftInput);
   assert.equal(profileReads, 1);
-  assert.deepEqual(calls, [publicInput, {
-    ...publicInput,
-    applicant: {
-      skills: ["Python"],
-      experience: [{ jobTitle: "Developer", responsibilities: ["Built an API"] }],
-      projects: [{
-        title: "Inventory tracker",
-        description: "Built a backend API for tracking equipment and verified it with 700 tests.",
-        technologies: ["Python"],
-      }, ...otherProjects.slice(0, 2)],
-    },
-  }]);
+  assert.deepEqual(calls, [{ ...draftInput, includeApplicantExample: true }]);
+  assert.equal(draft, "I like the focus on hospital operations. In my Inventory tracker project, I built a backend API for tracking equipment and verified it with 700 tests. I'd like to bring that experience to this role.");
+});
+
+test("keeps the local work example even when the model omits the placeholder", async context => {
+  globalThis.chrome = { storage: { local: { get: async () => ({ userProfile: {
+    experience: [{ jobTitle: "Backend Intern", responsibilities: ["Wrote tests for the scheduling API"] }],
+  } }) } } };
+  context.after(() => { delete globalThis.chrome; });
+  const provider = { async callDraftTool() { return { answer: "I'd like to work on hospital software." }; } };
+
+  const draft = await draftApplicationAnswer(provider, draftInput);
+  assert.equal(draft, "I'd like to work on hospital software.\n\nIn my Backend Intern role, I wrote tests for the scheduling API.");
 });

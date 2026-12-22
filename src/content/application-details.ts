@@ -2,6 +2,9 @@ export interface ApplicationDetails {
   title: string;
   company: string;
 }
+
+export const isWellfoundHostname = (hostname: string | undefined): boolean =>
+  hostname === "wellfound.com" || hostname === "www.wellfound.com";
 interface JobHeaderSelectors {
   header: string;
   roleTitle: string;
@@ -43,7 +46,7 @@ const jobHeaderSelectorsByHostname = new Map<string, JobHeaderSelectors>([
   }],
 ]);
 
-const readJobDetailsFromHeader = (page: Document): ApplicationDetails | undefined => {
+export const readJobDetailsFromHeader = (page: Document): ApplicationDetails | undefined => {
   const hostname = page.location?.hostname.replace(/^www\./, "");
   const selectors = hostname ? jobHeaderSelectorsByHostname.get(hostname) : undefined;
   if (!selectors) return undefined;

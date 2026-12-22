@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ExtensionResponse } from "../content/messages";
+import type { DraftFillRequest, ExtensionResponse } from "../content/messages";
 import { getResume } from "../storage/resume-storage";
 import { prepareRequest, type ApplicationTarget } from "./application-request";
 import type { PanelAction } from "./DetectedFieldsPanel";
@@ -131,9 +131,9 @@ export function useApplicationSession() {
     };
   }, [scanActiveTab]);
 
-  const handleAction = async (nextAction: PanelAction): Promise<void> => {
+  const handleAction = async (nextAction: PanelAction, draft?: DraftFillRequest): Promise<void> => {
     const scanned = current;
-    if (action || !scanned || scanStatus !== "ready") return;
+    if (busy.current || !scanned || scanStatus !== "ready") return;
 
     const request = ++scanRequest.current;
     const target = { documentId: scanned.documentId };
@@ -142,7 +142,7 @@ export function useApplicationSession() {
     setNotice("");
 
     try {
-      const { message, notices } = await prepareRequest(nextAction, scanned, Boolean(scanned.result.resumeDetected));
+      const { message, notices } = await prepareRequest(nextAction, scanned, Boolean(scanned.result.resumeDetected), draft);
       const tab = await getActiveTab();
       if (request !== scanRequest.current) return;
       if (tab?.id !== scanned.tabId) {
@@ -172,6 +172,7 @@ export function useApplicationSession() {
       if (response.resumeError) notices.push(response.resumeError);
       if (response.resumeAttached) notices.push("CV attached.");
       if (response.focused) notices.push("Moved to the next empty field on the application.");
+      if (nextAction === "fillDraft" && response.filledCount) notices.push("Draft inserted. Review it on Wellfound.");
       setNotice(notices.join(" "));
 
       if (nextAction === "fill") setAnswerSaved(false);

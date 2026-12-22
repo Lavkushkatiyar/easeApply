@@ -7,6 +7,8 @@ import { createRepeatableMappings } from "./repeatable-mapper";
 import { prepareRepeatableSections } from "./repeatable-autofill";
 import { attachResume, detectResumeInputs, type ResumePayload, type ResumeUploadResult } from "./resume-upload";
 import { questionGroups } from "./question-groups";
+import { detectApplicationDetails, isWellfoundHostname, readJobDetailsFromHeader } from "./application-details";
+import { getDraftQuestion } from "./fact-question";
 import {
   captureManualAnswers, detectApplicationFields, fillMappedFields, isFilled, mapAnswers, summarizeFields,
 } from "./field-review";
@@ -24,6 +26,36 @@ export const handleFieldReview = async (message: ExtensionMessage): Promise<Exte
   if (profile) captureManualAnswers(profile, message.predictions);
   return summarizeFields(fields, mappedFields, message.resumeAvailable);
 };
+
+export async function handleDraftFill(message: ExtensionMessage): Promise<ExtensionResponse> {
+  if (!isWellfoundHostname(document.location.hostname)) return { error: "Draft filling is available on Wellfound." };
+
+  const draft = message.draft;
+  const answer = draft?.answer.trim();
+  if (!draft || !answer) return { error: "Enter an answer before filling the field." };
+
+  const profile = await getProfile();
+  const mappedFields = await mapAnswers(detectApplicationFields(), profile, message.predictions);
+  const fields = detectApplicationFields();
+  const matchingFields = fields.filter(field => getDraftQuestion(field) === draft.question);
+  const [target] = matchingFields;
+  if (matchingFields.length !== 1 || !(target.element instanceof HTMLTextAreaElement)) {
+    return { error: "Could not find a unique Wellfound question for this draft." };
+  }
+  if (isFilled(target.element)) return { error: "The Wellfound question already has an answer." };
+  if (target.element.maxLength >= 0 && answer.length > target.element.maxLength) {
+    return { error: `This Wellfound answer must be ${target.element.maxLength} characters or fewer.` };
+  }
+
+  const application = readJobDetailsFromHeader(document) ?? detectApplicationDetails();
+  if (application?.company !== draft.application.company || application?.title !== draft.application.title) {
+    return { error: "The Wellfound application changed. Open the original job or generate a new draft." };
+  }
+  const filledCount = await fillMappedFields(fields, [{ element: target.element, value: answer }]);
+  if (!filledCount) return { error: "Wellfound could not insert the draft. Check that the question is still open and empty." };
+
+  return { ...summarizeFields(detectApplicationFields(), mappedFields, message.resumeAvailable), filledCount };
+}
 
 const attachApplicationResume = async (
   resume: ResumePayload,

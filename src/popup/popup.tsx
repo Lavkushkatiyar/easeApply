@@ -15,6 +15,9 @@ export default function Popup() {
   const { tabId, completed = false } = current ?? {};
   const { application, fields, detectedCount = 0, resumeDetected = false } = current?.result ?? {};
   const draftQuestions = [...new Set(fields?.flatMap(({ draftQuestion }) => draftQuestion ? [draftQuestion] : []))];
+  const fillableDraftQuestions = fields?.flatMap(({ draftQuestion, draftFillAvailable }) =>
+    draftQuestion && draftFillAvailable ? [draftQuestion] : [],
+  ) ?? [];
 
   const panelNote = answerSaved
     ? "Saved for next time."
@@ -57,6 +60,9 @@ export default function Popup() {
             application={application}
             endpoint={draftEndpoint}
             questions={draftQuestions}
+            fillableQuestions={fillableDraftQuestions}
+            action={action}
+            onFillDraft={(question, answer) => void handleAction("fillDraft", { application, question, answer })}
           />
         )}
       {profileStatus === "Ready" && tabId !== undefined && scanStatus === "ready" && (
