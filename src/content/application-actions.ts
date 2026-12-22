@@ -34,7 +34,7 @@ export async function handleDraftFill(message: ExtensionMessage): Promise<Extens
   if (!isWellfoundHostname(document.location.hostname)) return { error: "Draft filling is available on Wellfound." };
 
   const draft = message.draft;
-  const answer = draft?.answer.trim();
+  const answer = draft?.answer.replace(/\r\n?/g, "\n").trim();
   if (!draft || !answer) return { error: "Enter an answer before filling the field." };
 
   const profile = await getProfile();
