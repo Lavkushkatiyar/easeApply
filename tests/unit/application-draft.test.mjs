@@ -51,6 +51,10 @@ test("posts profile context to Express and adds the local example when needed", 
     profileReads++;
     return { userProfile: {
       firstName: "Sam", email: "example@example.com", skills: ["Python"],
+      links: {
+        linkedin: " https://www.linkedin.com/in/example ", github: "https://github.com/example",
+        portfolio: "javascript:alert(1)", leetcode: "",
+      },
       experience: [{ company: "Previous employer", jobTitle: "Developer", responsibilities: ["Built an API"] }],
       projects: [...otherProjects, {
         title: "Inventory tracker", description: "Built a backend API for tracking equipment and verified it with 700 tests.", technologies: ["Python"],
@@ -86,6 +90,7 @@ test("posts profile context to Express and adds the local example when needed", 
         technologies: ["Python"],
       }, ...otherProjects.slice(0, 2)],
       skills: ["Python"],
+      socialLinks: { linkedin: "https://www.linkedin.com/in/example", github: "https://github.com/example" },
     },
   }]);
   assert.equal(draft, "I like the focus on hospital operations. In my Inventory tracker project, I built a backend API for tracking equipment and verified it with 700 tests. I'd like to bring that experience to this role.");

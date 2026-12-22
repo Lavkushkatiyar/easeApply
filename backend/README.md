@@ -36,12 +36,13 @@ The extension sends `applicantContext` to this backend when a saved profile exis
     "projects": [
       { "title": "Inventory tracker", "description": "Verified the API with 700 tests.", "technologies": ["Python"] }
     ],
-    "skills": ["Python", "FastAPI"]
+    "skills": ["Python", "FastAPI"],
+    "socialLinks": { "github": "https://github.com/example", "portfolio": "https://example.com" }
   }
 }
 ```
 
-For a named non-free model, the backend includes `applicantContext` in the model request and requires [OpenRouter's zero-data-retention routing](https://openrouter.ai/docs/guides/routing/provider-selection#zero-data-retention-enforcement) with data collection denied. A successful response includes `usedApplicantContext: true` so the extension can use the answer directly. Free models and OpenRouter model aliases use public job fields and the local example flow.
+`socialLinks` contains saved LinkedIn, GitHub, portfolio, and LeetCode URLs when available. For a named non-free model, the backend includes `applicantContext` in the model request and requires [OpenRouter's zero-data-retention routing](https://openrouter.ai/docs/guides/routing/provider-selection#zero-data-retention-enforcement) with data collection denied. A successful response includes `usedApplicantContext: true` so the extension can use the answer directly. Free models and OpenRouter model aliases use public job fields and the local example flow.
 
 ## Connect the side panel
 

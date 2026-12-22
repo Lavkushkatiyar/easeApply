@@ -14,6 +14,7 @@ const applicantContext = {
   experiences: [{ jobTitle: "Backend Intern", responsibilities: ["Built an API."] }],
   projects: [{ title: "Inventory tracker", description: "Wrote 700 tests.", technologies: ["Python"] }],
   skills: ["Python"],
+  socialLinks: { linkedin: "https://www.linkedin.com/in/example", github: "https://github.com/example" },
 };
 
 async function startDraftEndpoint(testContext, {

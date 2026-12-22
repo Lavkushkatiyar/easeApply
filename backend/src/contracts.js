@@ -3,6 +3,11 @@ import { z } from "zod";
 const shortText = z.string().trim().min(1).max(200);
 const evidenceText = z.string().trim().min(1).max(400);
 const technologyName = z.string().trim().min(1).max(80);
+const socialUrl = z.string().trim().max(2_048).refine(value => {
+  if (!URL.canParse(value)) return false;
+  const url = new URL(value);
+  return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password;
+});
 
 const applicantContextSchema = z.object({
   achievements: z.array(z.object({
@@ -20,6 +25,12 @@ const applicantContextSchema = z.object({
     technologies: z.array(technologyName).max(8),
   })).max(3),
   skills: z.array(technologyName).max(12),
+  socialLinks: z.object({
+    linkedin: socialUrl.optional(),
+    github: socialUrl.optional(),
+    portfolio: socialUrl.optional(),
+    leetcode: socialUrl.optional(),
+  }).optional(),
 });
 
 // Strip extra fields from older clients before constructing the provider request.

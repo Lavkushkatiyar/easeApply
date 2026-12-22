@@ -9,12 +9,31 @@ export interface ApplicantContext {
     experiences: Array<{ jobTitle: string; company?: string; responsibilities: string[] }>;
     projects: Array<{ title: string; description: string; technologies: string[] }>;
     skills: string[];
+    socialLinks?: Partial<UserProfile["links"]>;
 }
 
 const measuredOutcome = /\b\d+(?:[.,]\d+)*(?:\s*(?:%|×|x\b)|\+?\s+(?:tests?|users?|customers?|requests?|records?|hours?|minutes?|seconds?|ms|endpoints?|systems?|services?|projects?|deployments?)\b)/i;
 
 const cleanEvidence = (text: string, maxLength: number): string =>
     text.trim().replace(/^[•▪●*–—-]+\s*/, "").slice(0, maxLength).trim();
+
+function readSocialLinks(links: UserProfile["links"]): Partial<UserProfile["links"]> {
+    const socialLinks: Partial<UserProfile["links"]> = {};
+    for (const key of ["linkedin", "github", "portfolio", "leetcode"] as const) {
+        const value = links[key].trim();
+        if (value.length > 2_048) continue;
+
+        try {
+            const url = new URL(value);
+            if (["http:", "https:"].includes(url.protocol) && !url.username && !url.password) {
+                socialLinks[key] = value;
+            }
+        } catch {
+            // Ignore blank or malformed saved links.
+        }
+    }
+    return socialLinks;
+}
 
 export function buildApplicantContext(profile: UserProfile, role: string): ApplicantContext {
     const roleTerms = new Set(normalizeText(role).split(" ").filter(term => term.length > 2));
@@ -54,5 +73,6 @@ export function buildApplicantContext(profile: UserProfile, role: string): Appli
     const skills = [...profile.skills].map(skill => cleanEvidence(skill, 80)).filter(Boolean)
         .sort((a, b) => relevance(b) - relevance(a)).slice(0, 12);
 
-    return { achievements, experiences, projects, skills };
+    const socialLinks = readSocialLinks(profile.links);
+    return { achievements, experiences, projects, skills, ...(Object.keys(socialLinks).length && { socialLinks }) };
 }
