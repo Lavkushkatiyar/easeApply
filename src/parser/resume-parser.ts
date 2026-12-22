@@ -1,4 +1,4 @@
-
+import { extractProjects, type ResumeProject } from "./projects";
 export type ResumeResult = {
     name: string | null;
     email: string | null;
@@ -6,6 +6,7 @@ export type ResumeResult = {
     skills: string[];
     education: EducationItem[];
     experience: ExperienceItem[];
+    projects: ResumeProject[];
     linkedin: string | null;
     github: string | null;
 };
@@ -172,7 +173,7 @@ const sectionAliases: Record<string, RegExp> = {
     skills: /^(?:technical\s+)?(?:skills|technical\s+skills|core\s+competencies|technologies|tools\s+&?\s+technologies|skills\s+&?\s+tools)\s*:??$/i,
     experience: /^(?:professional\s+|work\s+)?(?:experience|employment|work\s+history|career\s+history|internships|industry\s+experience)\s*:??$/i,
     education: /^(?:education|academic\s+background|academic\s+qualifications|qualifications|educational\s+background|studies)\s*:??$/i,
-    projects: /^(?:selected\s+|key\s+|featured\s+|personal\s+|academic\s+)?projects\s*:??$/i,
+    projects: /^(?:selected\s+|key\s+|featured\s+|personal\s+|academic\s+|technical\s+|software\s+)?projects\s*:?$/i,
     certifications: /^(?:certifications|licenses\s+&?\s+certifications|certificates|courses)\s*:??$/i,
     profiles: /^(?:profiles|links|social\s+links|online\s+presence|contact|contact\s+information)\s*:??$/i,
     summary: /^(?:summary|professional\s+summary|profile|about\s+me|career\s+objective|objective)\s*:??$/i,
@@ -470,6 +471,7 @@ export function parseResumeText(text: string): ResumeResult {
         skills: extractSkills(normalized, sections.skills ?? []),
         education: extractEducation(sections.education ?? lines),
         experience: extractExperience(sections.experience ?? lines),
+        projects: extractProjects(sections.projects ?? [], extractSkills),
         linkedin,
         github,
     };
