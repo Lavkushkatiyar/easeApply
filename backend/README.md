@@ -42,6 +42,16 @@ With the applicant's permission, add only job-relevant experience to the existin
 
 Work entries use `jobTitle` and a `responsibilities` array. The request accepts up to three projects and three work entries. Put contact details and confidential work in neither the request fields nor the public summaries.
 
+## Connect the side panel
+
+Build the extension from the repository root with the full endpoint URL. For local development:
+
+```sh
+VITE_DRAFT_API_URL=http://127.0.0.1:3001/api/application-drafts npm run build
+```
+
+On a job application with a company-interest or role-interest question, select **Start Application** to review the fields. In **Application draft**, enter the pilot token if the backend requires one. Check the profile option to include selected skills, projects, and responsibilities from the saved profile, including experience already imported from a résumé. Select **Draft answer** to preview and edit the result. Keep the OpenRouter key in the backend environment.
+
 ## Host it
 
 - Set the host's project directory to `backend`. Use `npm ci` to install and `npm start` to run it.
