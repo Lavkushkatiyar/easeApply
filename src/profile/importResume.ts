@@ -1,4 +1,4 @@
-import { createEducationEntry, createExperienceEntry, type UserProfile } from "./profile.types";
+import { createEducationEntry, createExperienceEntry, createProjectEntry, type UserProfile } from "./profile.types";
 import type { ResumeResult } from "../parser/resume-parser";
 
 const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -26,6 +26,20 @@ function degreeLevel(name: string) {
 
 export function importResume(profile: UserProfile, result: ResumeResult): UserProfile {
   const [firstName, ...surname] = result.name?.trim().split(/\s+/) ?? [];
+  const projects = [...profile.projects];
+  for (const project of result.projects) {
+    const matchingIndex = projects.findIndex(saved => saved.title.trim().toLowerCase() === project.title.toLowerCase());
+    if (matchingIndex < 0) {
+      projects.push({ ...createProjectEntry(), ...project });
+      continue;
+    }
+    const saved = projects[matchingIndex];
+    projects[matchingIndex] = {
+      ...saved,
+      description: saved.description.trim() ? saved.description : project.description,
+      technologies: saved.technologies.some(tech => tech.trim()) ? saved.technologies : project.technologies,
+    };
+  }
   return {
     ...profile,
     firstName: firstName || profile.firstName,
@@ -38,6 +52,7 @@ export function importResume(profile: UserProfile, result: ResumeResult): UserPr
       github: result.github || profile.links.github,
     },
     skills: result.skills.length ? new Set(result.skills) : profile.skills,
+    projects,
     education: result.education.length ? result.education.map(item => ({
       ...createEducationEntry(),
       institution: item.institution ?? "",
