@@ -1,10 +1,11 @@
-import { createEducationEntry, createExperienceEntry } from "./profile.types";
+import { createEducationEntry, createExperienceEntry, createProjectEntry } from "./profile.types";
 import { ProfileEntries } from "./components/ProfileEntries";
 import { ApplicationInformation } from "./components/ApplicationInformation";
 import { useProfile } from "../hooks/useProfile";
 import { PersonalInformation } from "./components/PersonalInformation";
 import { EducationInformation } from "./components/EducationInformation";
 import { ProfessionalExperience } from "./components/ProfessionalExperience";
+import { ProjectInformation } from "./components/ProjectInformation";
 import { ResumeUpload } from "./components/ResumeUpload";
 import { SkillsInformation } from "./components/SkillsInformation";
 import { SocialLinks } from "./components/SocialLinks";
@@ -16,6 +17,7 @@ const sections = [
   { id: "availability", title: "Location and availability" },
   { id: "education", title: "Education" },
   { id: "experience", title: "Professional experience" },
+  { id: "projects", title: "Projects" },
   { id: "skills", title: "Skills" },
   { id: "links", title: "Social links" },
   { id: "facts", title: "Saved facts" },
@@ -98,6 +100,16 @@ export const Profile = () => {
                   createEntry={createExperienceEntry}
                   onChange={entries => updateProfileField("experience", entries)}
                   renderEntry={(entry, onChange) => <ProfessionalExperience experience={entry} onChange={onChange} />}
+                />
+              </div>
+              <div id="projects" className="profile-card">
+                <ProfileEntries
+                  title="Projects"
+                  entryLabel="Project"
+                  entries={profile.projects}
+                  createEntry={createProjectEntry}
+                  onChange={entries => updateProfileField("projects", entries)}
+                  renderEntry={(entry, onChange) => <ProjectInformation project={entry} onChange={onChange} />}
                 />
               </div>
               <div id="skills" className="profile-card">
