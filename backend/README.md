@@ -31,10 +31,10 @@ The extension sends `applicantContext` to this backend when a saved profile exis
       { "text": "Verified the API with 700 tests.", "source": { "kind": "project", "title": "Inventory tracker" } }
     ],
     "experiences": [
-      { "jobTitle": "Intern", "responsibilities": ["Built an API for internal users."] }
+      { "jobTitle": "Intern", "responsibilities": ["Built an API for internal users."], "startDate": "2025", "current": true }
     ],
     "projects": [
-      { "title": "Inventory tracker", "description": "Verified the API with 700 tests.", "technologies": ["Python"] }
+      { "title": "Inventory tracker", "description": "Verified the API with 700 tests.", "technologies": ["Python"], "startDate": "2024-06-01", "endDate": "2024-08" }
     ],
     "skills": ["Python", "FastAPI"],
     "socialLinks": { "github": "https://github.com/example", "portfolio": "https://example.com" }

@@ -46,12 +46,13 @@ test("maps degree, responsibilities, partial dates and ongoing work into editabl
 
 test("imports résumé projects and preserves edits when the same résumé is imported again", () => {
   const profile = createEmptyProfile();
-  profile.projects = [{ ...createProjectEntry(), title: "Inventory Tracker", description: "My revised description" }];
+  profile.projects = [{ ...createProjectEntry(), title: "Inventory Tracker", description: "My revised description", startDate: "2024" }];
   const result = parseResumeText(`
 SELECTED PROJECTS
-Inventory Tracker | Python, FastAPI | GitHub
+Inventory Tracker | Python, FastAPI | Jan 2025 – Mar 2025 | GitHub
 • Built a backend API for tracking hospital equipment and wrote 700+ tests.
 Weather Dashboard
+2024 – 2025
 Tech Stack: React, Deno
 • Created a dashboard that displays hourly forecasts.
 EXPERIENCE
@@ -66,8 +67,14 @@ Software Engineer Intern July 2025 – March 2026
   ]);
   const imported = importResume(profile, result);
   assert.deepEqual(imported.projects, [
-    { ...createProjectEntry(), title: "Inventory Tracker", description: "My revised description", technologies: ["Python", "FastAPI"] },
-    { ...createProjectEntry(), ...result.projects[1], technologies: ["React", "Deno"] },
+    {
+      ...createProjectEntry(), title: "Inventory Tracker", description: "My revised description", technologies: ["Python", "FastAPI"],
+      startDate: "2024", endDate: "2025-03-01",
+    },
+    {
+      ...createProjectEntry(), title: "Weather Dashboard", description: "Created a dashboard that displays hourly forecasts.",
+      technologies: ["React", "Deno"], startDate: "2024", endDate: "2025",
+    },
   ]);
   assert.deepEqual(importResume(imported, result).projects, imported.projects);
   assert.deepEqual(importResume(imported, parseResumeText("SKILLS\nPython")).projects, imported.projects);

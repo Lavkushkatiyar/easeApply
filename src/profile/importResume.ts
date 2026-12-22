@@ -27,10 +27,11 @@ function degreeLevel(name: string) {
 export function importResume(profile: UserProfile, result: ResumeResult): UserProfile {
   const [firstName, ...surname] = result.name?.trim().split(/\s+/) ?? [];
   const projects = [...profile.projects];
-  for (const project of result.projects) {
+  for (const { dates, ...project } of result.projects) {
+    const { startDate, endDate } = dateRange(dates ?? null);
     const matchingIndex = projects.findIndex(saved => saved.title.trim().toLowerCase() === project.title.toLowerCase());
     if (matchingIndex < 0) {
-      projects.push({ ...createProjectEntry(), ...project });
+      projects.push({ ...createProjectEntry(), ...project, startDate, endDate });
       continue;
     }
     const saved = projects[matchingIndex];
@@ -38,6 +39,8 @@ export function importResume(profile: UserProfile, result: ResumeResult): UserPr
       ...saved,
       description: saved.description.trim() ? saved.description : project.description,
       technologies: saved.technologies.some(tech => tech.trim()) ? saved.technologies : project.technologies,
+      startDate: saved.startDate || startDate,
+      endDate: saved.endDate || endDate,
     };
   }
   return {

@@ -11,8 +11,11 @@ const publicJob = {
 };
 const applicantContext = {
   achievements: [{ text: "Wrote 700 tests.", source: { kind: "project", title: "Inventory tracker" } }],
-  experiences: [{ jobTitle: "Backend Intern", responsibilities: ["Built an API."] }],
-  projects: [{ title: "Inventory tracker", description: "Wrote 700 tests.", technologies: ["Python"] }],
+  experiences: [{ jobTitle: "Backend Intern", responsibilities: ["Built an API."], startDate: "2024", current: true }],
+  projects: [{
+    title: "Inventory tracker", description: "Wrote 700 tests.", technologies: ["Python"],
+    startDate: "2025-06-01", endDate: "2025-08",
+  }],
   skills: ["Python"],
   socialLinks: { linkedin: "https://www.linkedin.com/in/example", github: "https://github.com/example" },
 };

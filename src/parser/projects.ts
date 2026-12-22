@@ -1,7 +1,10 @@
+import { extractDates } from "./resume-text";
+
 export interface ResumeProject {
     title: string;
     description: string;
     technologies: string[];
+    dates?: string;
 }
 
 const bulletPrefix = /^(?:[•▪●*◦⁃-]|\d+[.)])\s+/u;
@@ -15,7 +18,7 @@ export function extractProjects(
     extractSkills: (description: string, stackLines: string[]) => string[],
 ): ResumeProject[] {
     const projects: ResumeProject[] = [];
-    let project: { title: string; description: string[]; stack: string[] } | undefined;
+    let project: { title: string; description: string[]; stack: string[]; dates?: string } | undefined;
 
     const finishProject = () => {
         if (!project) return;
@@ -24,6 +27,7 @@ export function extractProjects(
             title: project.title,
             description,
             technologies: extractSkills(description, project.stack),
+            ...(project.dates && { dates: project.dates }),
         });
     };
 
@@ -35,15 +39,23 @@ export function extractProjects(
             continue;
         }
 
-        const [title, ...metadata] = text.split(/\s*\|\s*/);
+        const dateText = text.replace(/—/g, "–");
+        const dates = extractDates(dateText);
+        if (dates && dates === dateText) {
+            if (project) project.dates ??= dates;
+            continue;
+        }
+        const [heading, ...metadata] = text.split(/\s*\|\s*/);
+        const title = dates ? heading.replace(/—/g, "–").replace(dates, "").replace(/\s*[-–]\s*$/, "").trim() : heading;
         const nextLine = lines[index + 1] ?? "";
-        const nextIsDetail = bulletPrefix.test(nextLine) || stackPrefix.test(nextLine) || actionPrefix.test(nextLine);
+        const nextIsDetail = bulletPrefix.test(nextLine) || stackPrefix.test(nextLine) || actionPrefix.test(nextLine) ||
+            Boolean(extractDates(nextLine.replace(/—/g, "–")));
         const isTitle = title.length > 0 && title.length <= 100 && !/[.!?]$/.test(title) && !actionPrefix.test(title);
         if (isTitle && (metadata.length > 0 || (!bulletPrefix.test(line) && (!project || nextIsDetail)))) {
             finishProject();
             const stack = metadata.map(value => value.replace(stackPrefix, "").trim())
-                .filter(value => value && !linkLabel.test(value));
-            project = { title, description: [], stack };
+                .filter(value => value && !linkLabel.test(value) && value.replace(/—/g, "–") !== dates);
+            project = { title, description: [], stack, ...(dates && { dates }) };
         } else if (project) {
             project.description.push(text);
         }
