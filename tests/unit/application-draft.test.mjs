@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ZodError } from "zod";
 import { draftApplicationAnswer } from "../../src/popup/application-draft.ts";
+import { createDraftProvider } from "../../src/popup/draft-client.ts";
 
 const draftInput = {
   application: { title: "Backend Intern", company: "EaseOps" },
@@ -31,13 +32,16 @@ test("rejects blank or malformed tool arguments", async () => {
 
 test("includes saved project and work evidence only when requested", async context => {
   let profileReads = 0;
+  const otherProjects = ["Meal planner", "Image gallery", "Calendar"].map(title => ({
+    title, description: "Created a mobile layout", technologies: ["CSS"],
+  }));
   globalThis.chrome = { storage: { local: { async get() {
     profileReads++;
     return { userProfile: {
       firstName: "Sam", email: "example@example.com", skills: ["Python"],
       experience: [{ company: "Previous employer", jobTitle: "Developer", responsibilities: ["Built an API"] }],
-      projects: [{
-        title: "Inventory tracker", description: "Tracked equipment", technologies: ["Python"],
+      projects: [...otherProjects, {
+        title: "Inventory tracker", description: "Built a backend API for tracking equipment and verified it with 700 tests.", technologies: ["Python"],
         githubUrl: "https://example.com/private-repo",
       }],
     } };
@@ -46,10 +50,14 @@ test("includes saved project and work evidence only when requested", async conte
 
   const publicInput = { application: draftInput.application, question: draftInput.question };
   const calls = [];
-  const provider = { async callDraftTool(input) {
-    calls.push(input);
-    return { answer: "I would like to work on hospital software." };
-  } };
+  const endpoint = "https://drafts.example.com/api/application-drafts";
+  const provider = createDraftProvider(endpoint, "pilot-token", new AbortController().signal, async (url, request) => {
+    assert.equal(url.href, endpoint);
+    assert.equal(request.headers.Authorization, "Bearer pilot-token");
+    assert.equal(request.redirect, "error");
+    calls.push(JSON.parse(request.body));
+    return Response.json({ answer: "I would like to work on hospital software." });
+  });
 
   await draftApplicationAnswer(provider, publicInput);
   assert.equal(profileReads, 0);
@@ -60,7 +68,11 @@ test("includes saved project and work evidence only when requested", async conte
     applicant: {
       skills: ["Python"],
       experience: [{ jobTitle: "Developer", responsibilities: ["Built an API"] }],
-      projects: [{ title: "Inventory tracker", description: "Tracked equipment", technologies: ["Python"] }],
+      projects: [{
+        title: "Inventory tracker",
+        description: "Built a backend API for tracking equipment and verified it with 700 tests.",
+        technologies: ["Python"],
+      }, ...otherProjects.slice(0, 2)],
     },
   }]);
 });
