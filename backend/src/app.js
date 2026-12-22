@@ -5,7 +5,7 @@ import { DraftProviderError } from "./openrouter.js";
 export const createApp = ({ requestDraft }) => {
   const app = express();
   app.disable("x-powered-by");
-  app.post("/api/application-drafts", express.json({ limit: "16kb" }), async (req, res) => {
+  app.post("/api/application-drafts", express.json({ limit: "64kb" }), async (req, res) => {
     console.info("Received draft request:", req.method, req.path);
     res.set("Cache-Control", "no-store");
     if (!req.is("application/json")) return res.status(415).json({ error: "Use application/json." });

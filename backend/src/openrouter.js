@@ -55,6 +55,13 @@ export class DraftProviderError extends Error {
 
 export const createOpenRouterProvider = (apiKey, model, fetchRequest = fetch) => {
   return async function requestDraft(input) {
+    const publicDetails = {
+      application: { title: input.application.title, company: input.application.company },
+      question: input.question,
+      companySummary: input.companySummary,
+      roleSummary: input.roleSummary,
+      includeApplicantExample: input.includeApplicantExample,
+    };
     const signal = AbortSignal.timeout(30_000);
     try {
       const response = await fetchRequest(openRouterUrl, {
@@ -65,7 +72,7 @@ export const createOpenRouterProvider = (apiKey, model, fetchRequest = fetch) =>
           model,
           messages: [
             { role: "system", content: draftInstructions },
-            { role: "user", content: JSON.stringify(input) },
+            { role: "user", content: JSON.stringify(publicDetails) },
           ],
           max_tokens: 800,
           ...(model.startsWith("nvidia/nemotron-") ? { reasoning: { enabled: false } } : {}),
