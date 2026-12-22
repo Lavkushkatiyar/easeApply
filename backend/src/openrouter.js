@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { draftResponseSchema } from "./contracts.js";
+import { formatDraftAnswer } from "./draft-format.js";
 
 const openRouterUrl = "https://openrouter.ai/api/v1/chat/completions";
 const responseFormat = {
@@ -127,7 +128,8 @@ export const createOpenRouterProvider = (apiKey, model, fetchRequest = fetch) =>
         throw new DraftProviderError(502, "The drafting provider returned an incomplete answer.");
       }
       const draft = draftResponseSchema.parse(JSON.parse(completion.message.content));
-      return applicantContext ? { ...draft, usedApplicantContext: true } : draft;
+      const answer = formatDraftAnswer(draft.answer, applicantContext?.socialLinks);
+      return { ...draftResponseSchema.parse({ answer }), ...(applicantContext && { usedApplicantContext: true }) };
     } catch (error) {
       if (error instanceof DraftProviderError) throw error;
       if (signal.aborted) throw new DraftProviderError(504, "The drafting provider timed out.");

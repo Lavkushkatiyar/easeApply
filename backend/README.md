@@ -14,6 +14,8 @@ curl --fail-with-body http://127.0.0.1:3001/api/application-drafts \
 
 The endpoint returns `{ "answer": "..." }`. `companySummary` and `roleSummary` are optional public excerpts. The app uses their details to give the draft a specific reason for applying. [NVIDIA's free endpoint](https://openrouter.ai/nvidia/nemotron-3.5-super-vl:free) asks callers to keep personal and confidential information out of requests.
 
+Drafts are returned as multiline plain text. The backend keeps labeled social links that match the profile URLs supplied to the model and formats them as the last section of the answer. It discards unverified labeled links and removes the link introduction if no links remain.
+
 ## Applicant context
 
 The extension sends `applicantContext` to this backend when a saved profile exists, including any résumé imports. Achievements quote saved work or project evidence and record their source.

@@ -104,8 +104,32 @@ test("keeps both new and legacy applicant fields out of a free-model request", a
   assert.deepEqual(await response.json(), { answer });
 });
 
+test("drops example social links and their introduction when the model received no profile", async testContext => {
+  const answer = "I'd love to learn how you handle voice interactions at scale.";
+  const inventedFooter = String.raw`You can check out some of my work here: Portfolio: https\://example.com/portfolio GitHub: https\://github.com/example`;
+  const endpoint = await startDraftEndpoint(testContext, {
+    fetchRequest: async () => Response.json({ choices: [{
+      finish_reason: "stop",
+      message: { content: JSON.stringify({ answer: `${answer} ${inventedFooter}` }) },
+    }] }),
+  });
+
+  const response = await postDraft(endpoint, publicJob);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { answer });
+});
+
 test("sends profile evidence to an eligible model and reports that the model received it", async testContext => {
-  const answer = "I wrote 700 tests on an inventory tracker, so I was drawn to your work on reliable hospital software.";
+  const opening = "I wrote 700 tests on an inventory tracker, so I was drawn to your work on reliable hospital software.";
+  const close = "I'd be happy to share what I learned.";
+  const intro = "You can check out some of my work here:";
+  const github = "GitHub: https://github.com/example";
+  const linkedin = "LinkedIn: https://www.linkedin.com/in/example";
+  const answer = `${opening}\n\n${close}\n\n${intro}\n${github}\n${linkedin}`;
+  const rawAnswers = [
+    answer.replaceAll("\n", "\r\n"),
+    `${opening} ${intro} Portfolio: https://example.com/portfolio ${github.replace("https:", String.raw`https\:`)} ${linkedin} ${close}`,
+  ];
   const endpoint = await startDraftEndpoint(testContext, {
     model: "openai/gpt-4o-mini",
     fetchRequest: async (_url, request) => {
@@ -114,14 +138,16 @@ test("sends profile evidence to an eligible model and reports that the model rec
       assert.deepEqual(body.provider, { require_parameters: true, zdr: true, data_collection: "deny" });
       return Response.json({ choices: [{
         finish_reason: "stop",
-        message: { content: JSON.stringify({ answer }) },
+        message: { content: JSON.stringify({ answer: rawAnswers.shift() }) },
       }] });
     },
   });
 
-  const response = await postDraft(endpoint, { ...publicJob, applicantContext });
-  assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { answer, usedApplicantContext: true });
+  for (let index = 0; index < 2; index++) {
+    const response = await postDraft(endpoint, { ...publicJob, applicantContext });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { answer, usedApplicantContext: true });
+  }
 });
 
 test("validates and preserves the applicant context for a private provider adapter", async testContext => {
