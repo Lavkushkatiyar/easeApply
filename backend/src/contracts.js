@@ -49,7 +49,6 @@ export const draftRequestSchema = z.object({
   companySummary: z.string().trim().min(1).max(2_000).optional(),
   roleSummary: z.string().trim().min(1).max(2_000).optional(),
   applicantContext: applicantContextSchema.optional(),
-  includeApplicantExample: z.boolean().optional(),
 });
 
 export const draftResponseSchema = z.strictObject({

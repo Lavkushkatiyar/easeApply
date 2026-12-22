@@ -90,11 +90,8 @@ export const createOpenRouterProvider = (apiKey, model, fetchRequest = fetch) =>
       question: input.question,
       companySummary: input.companySummary,
       roleSummary: input.roleSummary,
-      ...(applicantContext ? { applicantContext } : { includeApplicantExample: input.includeApplicantExample }),
+      ...(applicantContext && { applicantContext }),
     };
-    const instructions = modelInput.includeApplicantExample
-      ? `${draftInstructions}\nInsert [[APPLICANT_EXAMPLE]] exactly once as a standalone sentence where the extension can add the saved project or work example.`
-      : `${draftInstructions}\nWrite the full answer without placeholders.`;
     const signal = AbortSignal.timeout(30_000);
     try {
       const response = await fetchRequest(openRouterUrl, {
@@ -104,7 +101,7 @@ export const createOpenRouterProvider = (apiKey, model, fetchRequest = fetch) =>
         body: JSON.stringify({
           model,
           messages: [
-            { role: "system", content: instructions },
+            { role: "system", content: draftInstructions },
             { role: "user", content: JSON.stringify(modelInput) },
           ],
           max_tokens: 800,

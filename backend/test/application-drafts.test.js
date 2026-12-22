@@ -81,8 +81,8 @@ test("rejects invalid job fields before calling OpenRouter", async testContext =
 });
 
 test("keeps both new and legacy applicant fields out of a free-model request", async testContext => {
-  const input = { ...publicJob, roleSummary: "Build APIs for hospital teams.", includeApplicantExample: true };
-  const answer = "The chance to build APIs for hospital teams caught my attention. [[APPLICANT_EXAMPLE]]";
+  const input = { ...publicJob, roleSummary: "Build APIs for hospital teams." };
+  const answer = "The chance to build APIs for hospital teams caught my attention.";
   const endpoint = await startDraftEndpoint(testContext, {
     fetchRequest: async (_url, request) => {
       const body = JSON.parse(request.body);
@@ -90,7 +90,6 @@ test("keeps both new and legacy applicant fields out of a free-model request", a
       assert.deepEqual(body.provider, { require_parameters: true });
       assert.deepEqual(body.reasoning, { enabled: false });
       assert.deepEqual(JSON.parse(body.messages[1].content), input);
-      assert.match(body.messages[0].content, /\[\[APPLICANT_EXAMPLE\]\]/);
       return Response.json({ choices: [{
         finish_reason: "stop",
         message: { content: JSON.stringify({ answer }) },
@@ -120,7 +119,7 @@ test("sends profile evidence to an eligible model and reports that the model rec
     },
   });
 
-  const response = await postDraft(endpoint, { ...publicJob, applicantContext, includeApplicantExample: true });
+  const response = await postDraft(endpoint, { ...publicJob, applicantContext });
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { answer, usedApplicantContext: true });
 });
