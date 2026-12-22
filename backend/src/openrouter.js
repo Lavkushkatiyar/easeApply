@@ -59,8 +59,19 @@ const draftInstructions = [
 
   "Never invent achievements, metrics, skills, technologies, qualifications, professional experience, or interactions with the company. Do not imply professional experience with a technology when the applicant has only used it in a personal project.",
 
-  "Return a complete, self-contained answer without headings, bullet points, or additional commentary.",
+  "Use the supplied socialLinks to support the applicant's experience and projects when relevant to the application question.",
+
+  "Include at most two social links. If a portfolio is available, prefer the portfolio and GitHub. Otherwise, prefer GitHub and LinkedIn. If only one relevant link is available, include only that link.",
+
+  "Introduce the links naturally after explaining the applicant's relevant work or experience. Use simple phrases such as 'You can check out some of my work here' or 'I've shared some of my projects here'.",
+
+  "Place each selected link on a separate line with a short, clear label for readability.",
+
+  "Use the exact URLs supplied in socialLinks. Never generate, modify, shorten, or invent URLs.",
+
+  "Do not include social links when they are irrelevant to the application question. Avoid repeating links or forcing a promotional closing into every response.",
 ].join("\n");
+
 
 export class DraftProviderError extends Error {
   constructor(status, message) {
