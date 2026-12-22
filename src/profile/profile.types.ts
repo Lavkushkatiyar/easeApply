@@ -84,6 +84,16 @@ export const createExperienceEntry = (): ExperienceEntry => ({
   current: false,
 });
 
+export const createProjectEntry = (): ProjectEntry => ({
+  title: "",
+  description: "",
+  technologies: [],
+  githubUrl: "",
+  liveUrl: "",
+  startDate: "",
+  endDate: "",
+});
+
 export const createEmptyProfile = (): UserProfile => ({
   firstName: "",
   lastName: "",
