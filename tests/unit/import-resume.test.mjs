@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { importResume } from "../../src/profile/importResume.ts";
-import { createEmptyProfile } from "../../src/profile/profile.types.ts";
+import { createEmptyProfile, createProjectEntry } from "../../src/profile/profile.types.ts";
 import { parseResumeText } from "../../src/parser/resume-parser.ts";
 
 test("imports parsed contact details and skills without mutating the profile", () => {
@@ -42,4 +42,33 @@ test("maps degree, responsibilities, partial dates and ongoing work into editabl
   assert.deepEqual(draft.experience[0].responsibilities, ["Built APIs"]);
   assert.equal(draft.experience[1].endDate, "2024-03-01");
   assert.deepEqual(importResume(draft, parseResumeText("")), draft);
+});
+
+test("imports résumé projects and preserves edits when the same résumé is imported again", () => {
+  const profile = createEmptyProfile();
+  profile.projects = [{ ...createProjectEntry(), title: "Inventory Tracker", description: "My revised description" }];
+  const result = parseResumeText(`
+SELECTED PROJECTS
+Inventory Tracker | Python, FastAPI | GitHub
+• Built a backend API for tracking hospital equipment and wrote 700+ tests.
+Weather Dashboard
+Tech Stack: React, Deno
+• Created a dashboard that displays hourly forecasts.
+EXPERIENCE
+Acme Labs
+Software Engineer Intern July 2025 – March 2026
+• Worked on data processing.
+`);
+
+  assert.deepEqual(result.projects.map(({ title, description }) => [title, description]), [
+    ["Inventory Tracker", "Built a backend API for tracking hospital equipment and wrote 700+ tests."],
+    ["Weather Dashboard", "Created a dashboard that displays hourly forecasts."],
+  ]);
+  const imported = importResume(profile, result);
+  assert.deepEqual(imported.projects, [
+    { ...createProjectEntry(), title: "Inventory Tracker", description: "My revised description", technologies: ["Python", "FastAPI"] },
+    { ...createProjectEntry(), ...result.projects[1], technologies: ["React", "Deno"] },
+  ]);
+  assert.deepEqual(importResume(imported, result).projects, imported.projects);
+  assert.deepEqual(importResume(imported, parseResumeText("SKILLS\nPython")).projects, imported.projects);
 });
