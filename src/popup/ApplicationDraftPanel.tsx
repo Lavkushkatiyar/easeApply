@@ -60,6 +60,7 @@ export function ApplicationDraftPanel({ application, endpoint, questions, fillab
           </select>
         </label>
       ) : <p className="suggestion-question">{question}</p>}
+      <p className="application-notice">Drafting sends selected profile details to your drafting service.</p>
       <button type="button" className="panel-button application-button" disabled={busy || action !== null} onClick={() => void generateDraft()}>
         {busy ? "Drafting…" : "Draft answer"}
       </button>

@@ -17,12 +17,12 @@ export interface ApplicationDraftRequest extends ApplicationDraftInput {
 }
 
 export interface ApplicationDraftProvider {
-    acceptsApplicantContext?: true;
     callDraftTool(input: ApplicationDraftRequest): Promise<unknown>;
 }
 
 export const applicationDraftSchema = z.object({
     answer: z.string().trim().min(1),
+    usedApplicantContext: z.boolean().optional(),
 });
 
 function selectApplicantExample(context: ApplicantContext, role: string): string | undefined {
@@ -62,18 +62,18 @@ export async function draftApplicationAnswer(
 ): Promise<string> {
     const profile = await getProfile().catch(() => null);
     const role = `${input.application.title} ${input.roleSummary ?? ""}`;
-    const context = profile ? buildApplicantContext(profile, role) : undefined;
-    const applicantContext = provider.acceptsApplicantContext ? context : undefined;
-    const example = context && !applicantContext ? selectApplicantExample(context, role) : undefined;
+    const applicantContext = profile ? buildApplicantContext(profile, role) : undefined;
+    const localExample = applicantContext ? selectApplicantExample(applicantContext, role) : undefined;
     const response = await provider.callDraftTool({
         application: { title: input.application.title, company: input.application.company },
         question: input.question,
         ...(input.companySummary !== undefined && { companySummary: input.companySummary }),
         ...(input.roleSummary !== undefined && { roleSummary: input.roleSummary }),
         ...(applicantContext && { applicantContext }),
-        ...(example && { includeApplicantExample: true }),
+        ...(localExample && { includeApplicantExample: true }),
     });
-    const { answer } = applicationDraftSchema.parse(response);
+    const { answer, usedApplicantContext } = applicationDraftSchema.parse(response);
+    const example = usedApplicantContext ? undefined : localExample;
     const exampleSlot = /\[\[APPLICANT_EXAMPLE\]\](?:[.!?](?=\s|$))?/g;
     let inserted = false;
     const draft = answer.replace(exampleSlot, () => {

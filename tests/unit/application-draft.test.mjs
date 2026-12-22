@@ -42,7 +42,7 @@ test("reports invalid draft request fields", async () => {
   );
 });
 
-test("adds the relevant project locally and sends only public job details", async context => {
+test("posts profile context to Express and adds the local example when needed", async context => {
   let profileReads = 0;
   const otherProjects = ["Meal planner", "Image gallery", "Calendar"].map(title => ({
     title, description: "Created a mobile layout", technologies: ["CSS"],
@@ -72,7 +72,22 @@ test("adds the relevant project locally and sends only public job details", asyn
 
   const draft = await draftApplicationAnswer(provider, draftInput);
   assert.equal(profileReads, 1);
-  assert.deepEqual(calls, [{ ...draftInput, includeApplicantExample: true }]);
+  assert.deepEqual(calls, [{
+    ...draftInput,
+    includeApplicantExample: true,
+    applicantContext: {
+      achievements: [{
+        text: "Built a backend API for tracking equipment and verified it with 700 tests.",
+        source: { kind: "project", title: "Inventory tracker" },
+      }],
+      experiences: [{ company: "Previous employer", jobTitle: "Developer", responsibilities: ["Built an API"] }],
+      projects: [{
+        title: "Inventory tracker", description: "Built a backend API for tracking equipment and verified it with 700 tests.",
+        technologies: ["Python"],
+      }, ...otherProjects.slice(0, 2)],
+      skills: ["Python"],
+    },
+  }]);
   assert.equal(draft, "I like the focus on hospital operations. In my Inventory tracker project, I built a backend API for tracking equipment and verified it with 700 tests. I'd like to bring that experience to this role.");
 });
 
@@ -87,7 +102,7 @@ test("keeps the local work example even when the model omits the placeholder", a
   assert.equal(draft, "I'd like to work on hospital software.\n\nIn my Backend Intern role, I wrote tests for the scheduling API.");
 });
 
-test("sends sourced achievements and structured profile evidence to a provider that accepts it", async context => {
+test("uses the model's personalized answer without appending a second profile example", async context => {
   globalThis.chrome = { storage: { local: { get: async () => ({ userProfile: {
     firstName: "Sam", email: "applicant@example.test", skills: ["Python", "FastAPI"],
     experience: [{
@@ -103,10 +118,10 @@ test("sends sourced achievements and structured profile evidence to a provider t
 
   const answer = "I'd like to apply my backend testing experience to hospital software.";
   const provider = {
-    acceptsApplicantContext: true,
     async callDraftTool(input) {
       assert.deepEqual(input, {
         ...draftInput,
+        includeApplicantExample: true,
         applicantContext: {
           achievements: [
             { text: "Reduced backend latency by 35%.", source: { kind: "experience", title: "Backend Intern" } },
@@ -120,7 +135,7 @@ test("sends sourced achievements and structured profile evidence to a provider t
           skills: ["Python", "FastAPI"],
         },
       });
-      return { answer };
+      return { answer, usedApplicantContext: true };
     },
   };
 

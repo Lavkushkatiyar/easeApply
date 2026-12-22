@@ -76,16 +76,15 @@ test("rejects invalid job fields before calling OpenRouter", async testContext =
   assert.equal(providerCalls, 0);
 });
 
-test("keeps both new and legacy applicant fields out of the OpenRouter request", async testContext => {
+test("keeps both new and legacy applicant fields out of a free-model request", async testContext => {
   const input = { ...publicJob, roleSummary: "Build APIs for hospital teams.", includeApplicantExample: true };
   const answer = "The chance to build APIs for hospital teams caught my attention. [[APPLICANT_EXAMPLE]]";
   const endpoint = await startDraftEndpoint(testContext, {
-    model: "openai/gpt-4o-mini",
     fetchRequest: async (_url, request) => {
       const body = JSON.parse(request.body);
-      assert.equal(body.model, "openai/gpt-4o-mini");
+      assert.equal(body.model, "nvidia/nemotron-3.5-super-vl:free");
       assert.deepEqual(body.provider, { require_parameters: true });
-      assert.equal(body.reasoning, undefined);
+      assert.deepEqual(body.reasoning, { enabled: false });
       assert.deepEqual(JSON.parse(body.messages[1].content), input);
       assert.match(body.messages[0].content, /\[\[APPLICANT_EXAMPLE\]\]/);
       return Response.json({ choices: [{
@@ -100,6 +99,26 @@ test("keeps both new and legacy applicant fields out of the OpenRouter request",
   });
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { answer });
+});
+
+test("sends profile evidence to an eligible model and reports that the model received it", async testContext => {
+  const answer = "I wrote 700 tests on an inventory tracker, so I was drawn to your work on reliable hospital software.";
+  const endpoint = await startDraftEndpoint(testContext, {
+    model: "openai/gpt-4o-mini",
+    fetchRequest: async (_url, request) => {
+      const body = JSON.parse(request.body);
+      assert.deepEqual(JSON.parse(body.messages[1].content), { ...publicJob, applicantContext });
+      assert.deepEqual(body.provider, { require_parameters: true, zdr: true, data_collection: "deny" });
+      return Response.json({ choices: [{
+        finish_reason: "stop",
+        message: { content: JSON.stringify({ answer }) },
+      }] });
+    },
+  });
+
+  const response = await postDraft(endpoint, { ...publicJob, applicantContext, includeApplicantExample: true });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { answer, usedApplicantContext: true });
 });
 
 test("validates and preserves the applicant context for a private provider adapter", async testContext => {

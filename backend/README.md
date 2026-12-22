@@ -14,11 +14,11 @@ curl --fail-with-body http://127.0.0.1:3001/api/application-drafts \
 
 The endpoint returns `{ "answer": "..." }`. `companySummary` and `roleSummary` are optional public excerpts. The app uses their details to give the draft a specific reason for applying. [NVIDIA's free endpoint](https://openrouter.ai/nvidia/nemotron-3.5-super-vl:free) asks callers to keep personal and confidential information out of requests.
 
-Set `includeApplicantExample` to `true` to ask for an `[[APPLICANT_EXAMPLE]]` placeholder. The extension selects an example from the saved profile locally and inserts it into the answer. Keep applicant details on the device.
+Set `includeApplicantExample` to `true` to ask for an `[[APPLICANT_EXAMPLE]]` placeholder when the model only receives public job details. The extension inserts a saved project or work example into that placeholder.
 
-## Applicant context for a private provider
+## Applicant context
 
-The draft request contract accepts this optional `applicantContext` object. The extension builds it from the saved profile, including any résumé imports. Achievements quote saved work or project evidence and record their source.
+The extension sends `applicantContext` to this backend when a saved profile exists, including any résumé imports. Achievements quote saved work or project evidence and record their source.
 
 ```json
 {
@@ -41,7 +41,7 @@ The draft request contract accepts this optional `applicantContext` object. The 
 }
 ```
 
-A private extension provider can declare `acceptsApplicantContext` and include the object in its request. The current OpenRouter adapter forwards only the public job fields and uses the local example flow.
+For a named non-free model, the backend includes `applicantContext` in the model request and requires [OpenRouter's zero-data-retention routing](https://openrouter.ai/docs/guides/routing/provider-selection#zero-data-retention-enforcement) with data collection denied. A successful response includes `usedApplicantContext: true` so the extension can use the answer directly. Free models and OpenRouter model aliases use public job fields and the local example flow.
 
 ## Connect the side panel
 
