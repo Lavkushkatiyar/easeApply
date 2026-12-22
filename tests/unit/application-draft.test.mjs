@@ -8,6 +8,7 @@ const draftInput = {
   application: { title: "Backend Intern", company: "EaseOps" },
   question: "What interests you about working for this company?",
   companySummary: "EaseOps builds software for hospital operations.",
+  roleSummary: "Build backend APIs for hospital teams.",
 };
 
 test("sends the application context and returns the validated draft", async () => {
@@ -41,7 +42,7 @@ test("reports invalid draft request fields", async () => {
   );
 });
 
-test("adds the relevant project locally and sends only public job details", async context => {
+test("posts profile context to Express and adds the local example when needed", async context => {
   let profileReads = 0;
   const otherProjects = ["Meal planner", "Image gallery", "Calendar"].map(title => ({
     title, description: "Created a mobile layout", technologies: ["CSS"],
@@ -50,6 +51,10 @@ test("adds the relevant project locally and sends only public job details", asyn
     profileReads++;
     return { userProfile: {
       firstName: "Sam", email: "example@example.com", skills: ["Python"],
+      links: {
+        linkedin: " https://www.linkedin.com/in/example ", github: "https://github.com/example",
+        portfolio: "javascript:alert(1)", leetcode: "",
+      },
       experience: [{ company: "Previous employer", jobTitle: "Developer", responsibilities: ["Built an API"] }],
       projects: [...otherProjects, {
         title: "Inventory tracker", description: "Built a backend API for tracking equipment and verified it with 700 tests.", technologies: ["Python"],
@@ -71,7 +76,23 @@ test("adds the relevant project locally and sends only public job details", asyn
 
   const draft = await draftApplicationAnswer(provider, draftInput);
   assert.equal(profileReads, 1);
-  assert.deepEqual(calls, [{ ...draftInput, includeApplicantExample: true }]);
+  assert.deepEqual(calls, [{
+    ...draftInput,
+    includeApplicantExample: true,
+    applicantContext: {
+      achievements: [{
+        text: "Built a backend API for tracking equipment and verified it with 700 tests.",
+        source: { kind: "project", title: "Inventory tracker" },
+      }],
+      experiences: [{ company: "Previous employer", jobTitle: "Developer", responsibilities: ["Built an API"] }],
+      projects: [{
+        title: "Inventory tracker", description: "Built a backend API for tracking equipment and verified it with 700 tests.",
+        technologies: ["Python"],
+      }, ...otherProjects.slice(0, 2)],
+      skills: ["Python"],
+      socialLinks: { linkedin: "https://www.linkedin.com/in/example", github: "https://github.com/example" },
+    },
+  }]);
   assert.equal(draft, "I like the focus on hospital operations. In my Inventory tracker project, I built a backend API for tracking equipment and verified it with 700 tests. I'd like to bring that experience to this role.");
 });
 
@@ -84,4 +105,44 @@ test("keeps the local work example even when the model omits the placeholder", a
 
   const draft = await draftApplicationAnswer(provider, draftInput);
   assert.equal(draft, "I'd like to work on hospital software.\n\nIn my Backend Intern role, I wrote tests for the scheduling API.");
+});
+
+test("uses the model's personalized answer without appending a second profile example", async context => {
+  globalThis.chrome = { storage: { local: { get: async () => ({ userProfile: {
+    firstName: "Sam", email: "applicant@example.test", skills: ["Python", "FastAPI"],
+    experience: [{
+      company: "Example Studio", jobTitle: "Backend Intern",
+      responsibilities: ["Reduced backend latency by 35%.", "Joined the team in 2024."],
+    }],
+    projects: [{
+      title: "Inventory tracker", description: "Built a backend API and wrote 700 tests.", technologies: ["Python"],
+      githubUrl: "https://example.test/private-repo",
+    }],
+  } }) } } };
+  context.after(() => { delete globalThis.chrome; });
+
+  const answer = "I'd like to apply my backend testing experience to hospital software.";
+  const provider = {
+    async callDraftTool(input) {
+      assert.deepEqual(input, {
+        ...draftInput,
+        includeApplicantExample: true,
+        applicantContext: {
+          achievements: [
+            { text: "Reduced backend latency by 35%.", source: { kind: "experience", title: "Backend Intern" } },
+            { text: "Built a backend API and wrote 700 tests.", source: { kind: "project", title: "Inventory tracker" } },
+          ],
+          experiences: [{
+            company: "Example Studio", jobTitle: "Backend Intern",
+            responsibilities: ["Reduced backend latency by 35%.", "Joined the team in 2024."],
+          }],
+          projects: [{ title: "Inventory tracker", description: "Built a backend API and wrote 700 tests.", technologies: ["Python"] }],
+          skills: ["Python", "FastAPI"],
+        },
+      });
+      return { answer, usedApplicantContext: true };
+    },
+  };
+
+  assert.equal(await draftApplicationAnswer(provider, draftInput), answer);
 });

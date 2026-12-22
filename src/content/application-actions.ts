@@ -24,7 +24,10 @@ export const handleFieldReview = async (message: ExtensionMessage): Promise<Exte
   const profile = await getProfile();
   const mappedFields = await mapAnswers(fields, profile, message.predictions);
   if (profile) captureManualAnswers(profile, message.predictions);
-  return summarizeFields(fields, mappedFields, message.resumeAvailable);
+  return {
+    ...summarizeFields(fields, mappedFields, message.resumeAvailable),
+    application: fields.length ? detectApplicationDetails() : undefined,
+  };
 };
 
 export async function handleDraftFill(message: ExtensionMessage): Promise<ExtensionResponse> {

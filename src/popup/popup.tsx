@@ -56,7 +56,7 @@ export default function Popup() {
       {draftEndpoint && profileStatus === "Ready" && scanStatus === "ready" &&
         application?.company && application.title && draftQuestions.length > 0 && (
           <ApplicationDraftPanel
-            key={JSON.stringify([tabId, current?.documentId, application, draftQuestions])}
+            key={JSON.stringify([tabId, current?.documentId, application.company, application.title, draftQuestions])}
             application={application}
             endpoint={draftEndpoint}
             questions={draftQuestions}
