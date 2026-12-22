@@ -1,0 +1,58 @@
+import type { UserProfile } from "../profile/profile.types";
+import { normalizeText } from "../utils/utils";
+
+export interface ApplicantContext {
+    achievements: Array<{
+        text: string;
+        source: { kind: "experience" | "project"; title: string };
+    }>;
+    experiences: Array<{ jobTitle: string; company?: string; responsibilities: string[] }>;
+    projects: Array<{ title: string; description: string; technologies: string[] }>;
+    skills: string[];
+}
+
+const measuredOutcome = /\b\d+(?:[.,]\d+)*(?:\s*(?:%|×|x\b)|\+?\s+(?:tests?|users?|customers?|requests?|records?|hours?|minutes?|seconds?|ms|endpoints?|systems?|services?|projects?|deployments?)\b)/i;
+
+const cleanEvidence = (text: string, maxLength: number): string =>
+    text.trim().replace(/^[•▪●*–—-]+\s*/, "").slice(0, maxLength).trim();
+
+export function buildApplicantContext(profile: UserProfile, role: string): ApplicantContext {
+    const roleTerms = new Set(normalizeText(role).split(" ").filter(term => term.length > 2));
+    const relevance = (text: string) => [...new Set(normalizeText(text).split(" "))]
+        .filter(term => roleTerms.has(term)).length;
+
+    const experiences = profile.experience.map(({ jobTitle, company, responsibilities }) => ({
+        jobTitle: cleanEvidence(jobTitle, 200),
+        company: cleanEvidence(company, 200) || undefined,
+        responsibilities: responsibilities.map(item => cleanEvidence(item, 400)).filter(Boolean)
+            .sort((a, b) => relevance(b) - relevance(a)).slice(0, 4),
+    })).filter(entry => entry.jobTitle && entry.responsibilities.length)
+        .map(entry => ({ entry, score: relevance(`${entry.jobTitle} ${entry.responsibilities.join(" ")}`) }))
+        .sort((a, b) => b.score - a.score).slice(0, 3).map(({ entry }) => entry);
+
+    const projects = profile.projects.map(({ title, description, technologies }) => ({
+        title: cleanEvidence(title, 200),
+        description: cleanEvidence(description, 600),
+        technologies: technologies.map(technology => cleanEvidence(technology, 80)).filter(Boolean).slice(0, 8),
+    })).filter(project => project.title && project.description)
+        .map(project => ({
+            project,
+            score: relevance(`${project.title} ${project.description} ${project.technologies.join(" ")}`),
+        })).sort((a, b) => b.score - a.score).slice(0, 3).map(({ project }) => project);
+
+    const candidates: ApplicantContext["achievements"] = [
+        ...experiences.flatMap(entry => entry.responsibilities.map(text => ({
+            text, source: { kind: "experience" as const, title: entry.jobTitle },
+        }))),
+        ...projects.flatMap(project => project.description.split("\n").map(detail => ({
+            text: cleanEvidence(detail, 400), source: { kind: "project" as const, title: project.title },
+        }))),
+    ];
+    const achievements = candidates.filter(({ text }) => measuredOutcome.test(text))
+        .filter(({ text }, index, all) => all.findIndex(candidate => candidate.text === text) === index)
+        .sort((a, b) => relevance(b.text) - relevance(a.text)).slice(0, 4);
+    const skills = [...profile.skills].map(skill => cleanEvidence(skill, 80)).filter(Boolean)
+        .sort((a, b) => relevance(b) - relevance(a)).slice(0, 12);
+
+    return { achievements, experiences, projects, skills };
+}

@@ -1,8 +1,8 @@
 import { z } from "zod";
 import type { ApplicationDetails } from "../content/application-details";
-import type { UserProfile } from "../profile/profile.types";
 import { getProfile } from "../storage/profile-storage";
 import { normalizeText } from "../utils/utils";
+import { buildApplicantContext, type ApplicantContext } from "./applicant-context";
 
 
 export interface ApplicationDraftInput {
@@ -11,23 +11,29 @@ export interface ApplicationDraftInput {
     companySummary?: string;
     roleSummary?: string;
 }
+export interface ApplicationDraftRequest extends ApplicationDraftInput {
+    includeApplicantExample?: true;
+    applicantContext?: ApplicantContext;
+}
+
 export interface ApplicationDraftProvider {
-    callDraftTool(input: ApplicationDraftInput & { includeApplicantExample?: true }): Promise<unknown>;
+    acceptsApplicantContext?: true;
+    callDraftTool(input: ApplicationDraftRequest): Promise<unknown>;
 }
 
 export const applicationDraftSchema = z.object({
     answer: z.string().trim().min(1),
 });
 
-function selectApplicantExample(profile: UserProfile, input: ApplicationDraftInput): string | undefined {
-    const roleTerms = new Set(normalizeText(`${input.application.title} ${input.roleSummary ?? ""}`).split(" "));
-    const projects = profile.projects.filter(project => project.title.trim()).flatMap(project =>
+function selectApplicantExample(context: ApplicantContext, role: string): string | undefined {
+    const roleTerms = new Set(normalizeText(role).split(" "));
+    const projects = context.projects.flatMap(project =>
         project.description.split("\n").map(detail => ({
-            source: `my ${project.title.trim()} project`, detail, keywords: project.technologies.join(" "),
+            source: `my ${project.title} project`, detail, keywords: project.technologies.join(" "),
         })),
     );
-    const experience = profile.experience.filter(entry => entry.jobTitle.trim()).flatMap(entry =>
-        entry.responsibilities.map(detail => ({ source: `my ${entry.jobTitle.trim()} role`, detail, keywords: "" })),
+    const experience = context.experiences.flatMap(entry =>
+        entry.responsibilities.map(detail => ({ source: `my ${entry.jobTitle} role`, detail, keywords: "" })),
     );
     const [example] = [...projects, ...experience].map(({ source, detail, keywords }) => {
         const description = detail.trim().replace(/^[•▪●*–—-]+\s*/, "").trim();
@@ -37,7 +43,7 @@ function selectApplicantExample(profile: UserProfile, input: ApplicationDraftInp
     }).filter(example => example.description).sort((a, b) => b.score - a.score);
 
     if (!example) {
-        const skills = [...profile.skills].map(skill => skill.trim()).filter(Boolean).slice(0, 3);
+        const skills = context.skills.slice(0, 3);
         return skills.length ? `My technical skills include ${new Intl.ListFormat("en").format(skills)}.` : undefined;
     }
 
@@ -55,12 +61,16 @@ export async function draftApplicationAnswer(
     input: ApplicationDraftInput,
 ): Promise<string> {
     const profile = await getProfile().catch(() => null);
-    const example = profile ? selectApplicantExample(profile, input) : undefined;
+    const role = `${input.application.title} ${input.roleSummary ?? ""}`;
+    const context = profile ? buildApplicantContext(profile, role) : undefined;
+    const applicantContext = provider.acceptsApplicantContext ? context : undefined;
+    const example = context && !applicantContext ? selectApplicantExample(context, role) : undefined;
     const response = await provider.callDraftTool({
         application: { title: input.application.title, company: input.application.company },
         question: input.question,
         ...(input.companySummary !== undefined && { companySummary: input.companySummary }),
         ...(input.roleSummary !== undefined && { roleSummary: input.roleSummary }),
+        ...(applicantContext && { applicantContext }),
         ...(example && { includeApplicantExample: true }),
     });
     const { answer } = applicationDraftSchema.parse(response);

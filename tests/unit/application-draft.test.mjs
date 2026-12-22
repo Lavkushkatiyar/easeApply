@@ -86,3 +86,43 @@ test("keeps the local work example even when the model omits the placeholder", a
   const draft = await draftApplicationAnswer(provider, draftInput);
   assert.equal(draft, "I'd like to work on hospital software.\n\nIn my Backend Intern role, I wrote tests for the scheduling API.");
 });
+
+test("sends sourced achievements and structured profile evidence to a provider that accepts it", async context => {
+  globalThis.chrome = { storage: { local: { get: async () => ({ userProfile: {
+    firstName: "Sam", email: "applicant@example.test", skills: ["Python", "FastAPI"],
+    experience: [{
+      company: "Example Studio", jobTitle: "Backend Intern",
+      responsibilities: ["Reduced backend latency by 35%.", "Joined the team in 2024."],
+    }],
+    projects: [{
+      title: "Inventory tracker", description: "Built a backend API and wrote 700 tests.", technologies: ["Python"],
+      githubUrl: "https://example.test/private-repo",
+    }],
+  } }) } } };
+  context.after(() => { delete globalThis.chrome; });
+
+  const answer = "I'd like to apply my backend testing experience to hospital software.";
+  const provider = {
+    acceptsApplicantContext: true,
+    async callDraftTool(input) {
+      assert.deepEqual(input, {
+        ...draftInput,
+        applicantContext: {
+          achievements: [
+            { text: "Reduced backend latency by 35%.", source: { kind: "experience", title: "Backend Intern" } },
+            { text: "Built a backend API and wrote 700 tests.", source: { kind: "project", title: "Inventory tracker" } },
+          ],
+          experiences: [{
+            company: "Example Studio", jobTitle: "Backend Intern",
+            responsibilities: ["Reduced backend latency by 35%.", "Joined the team in 2024."],
+          }],
+          projects: [{ title: "Inventory tracker", description: "Built a backend API and wrote 700 tests.", technologies: ["Python"] }],
+          skills: ["Python", "FastAPI"],
+        },
+      });
+      return { answer };
+    },
+  };
+
+  assert.equal(await draftApplicationAnswer(provider, draftInput), answer);
+});

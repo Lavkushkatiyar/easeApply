@@ -16,6 +16,33 @@ The endpoint returns `{ "answer": "..." }`. `companySummary` and `roleSummary` a
 
 Set `includeApplicantExample` to `true` to ask for an `[[APPLICANT_EXAMPLE]]` placeholder. The extension selects an example from the saved profile locally and inserts it into the answer. Keep applicant details on the device.
 
+## Applicant context for a private provider
+
+The draft request contract accepts this optional `applicantContext` object. The extension builds it from the saved profile, including any résumé imports. Achievements quote saved work or project evidence and record their source.
+
+```json
+{
+  "application": { "title": "Backend Intern", "company": "EaseOps" },
+  "question": "What interests you about working for this company?",
+  "companySummary": "EaseOps builds software for hospital operations.",
+  "roleSummary": "Build and test backend APIs.",
+  "applicantContext": {
+    "achievements": [
+      { "text": "Verified the API with 700 tests.", "source": { "kind": "project", "title": "Inventory tracker" } }
+    ],
+    "experiences": [
+      { "jobTitle": "Intern", "responsibilities": ["Built an API for internal users."] }
+    ],
+    "projects": [
+      { "title": "Inventory tracker", "description": "Verified the API with 700 tests.", "technologies": ["Python"] }
+    ],
+    "skills": ["Python", "FastAPI"]
+  }
+}
+```
+
+A private extension provider can declare `acceptsApplicantContext` and include the object in its request. The current OpenRouter adapter forwards only the public job fields and uses the local example flow.
+
 ## Connect the side panel
 
 Build the extension from the repository root with the full endpoint URL. For local development:
