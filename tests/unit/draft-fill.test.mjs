@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { handleDraftFill } from "../../src/content/application-actions.ts";
+import { detectApplicationFields, summarizeFields } from "../../src/content/field-review.ts";
+import { autofillApplicationDrafts, autofillDraftQuestions } from "../../src/popup/application-draft.ts";
 import { formFixtures } from "../support/form-fixtures.mjs";
 
 const question = "What interests you about working for this company?";
@@ -68,6 +70,47 @@ test("preserves paragraph and link breaks in the matching Wellfound textarea", a
   assert.equal(target.value, answer);
   assert.deepEqual(target.events, ["input", "change"]);
   assert.equal(other.value, "");
+});
+
+test("autofills an unmatched Wellfound question from the drafting provider", async context => {
+  const addTextarea = setupApplication(context);
+  const target = addTextarea();
+  const filled = addTextarea("Why do you want to work in this role?", "My answer");
+  const ambiguous = addTextarea("What makes you a fit for this position?");
+  addTextarea("What makes you a fit for this position?");
+  const review = { ...summarizeFields(detectApplicationFields(), []), application };
+  const questions = autofillDraftQuestions(review);
+  assert.deepEqual(questions, [question]);
+
+  const provider = {
+    async callDraftTool(input) {
+      assert.deepEqual(input, { application, question });
+      return { answer };
+    },
+  };
+  const result = await autofillApplicationDrafts(provider, application, questions, new AbortController().signal,
+    async draft => handleDraftFill({ type: "FILL_DRAFT", draft }),
+  );
+
+  assert.equal(result.review.fields[0].filled, true);
+  assert.equal(target.value, answer);
+  assert.equal(filled.value, "My answer");
+  assert.equal(ambiguous.value, "");
+});
+
+test("cancels an in-flight draft before it can fill a field", async () => {
+  const controller = new AbortController();
+  const provider = {
+    async callDraftTool() {
+      controller.abort();
+      return { answer };
+    },
+  };
+  const result = await autofillApplicationDrafts(provider, application, [question], controller.signal,
+    async () => assert.fail("A canceled draft must never fill the application"),
+  );
+  assert.equal(result.review, undefined);
+  assert.deepEqual(result.notices, []);
 });
 
 test("preserves existing answers and refuses drafts beyond the textarea limit", async context => {

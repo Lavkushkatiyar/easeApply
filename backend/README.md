@@ -52,9 +52,7 @@ Build the extension from the repository root with the full endpoint URL. For loc
 VITE_DRAFT_API_URL=http://127.0.0.1:3001/api/application-drafts npm run build
 ```
 
-On a job application with a company-interest or role-interest question, select **Start Application** to review the fields. Select **Draft answer** to preview and edit the complete model answer. Keep the OpenRouter key in the backend environment.
-
-On Wellfound, select **Fill draft** to insert the reviewed text into the matching empty question. Review it on the application page before selecting **Send application**.
+On Wellfound, select **Start Application**, then **Autofill**. Autofill uses saved answers first, then sends the job details and available applicant context to the drafting service for supported empty questions about the company or role. Review the inserted answer on the application page before selecting **Send application**. The **Draft answer** preview is available for detected questions that cannot be filled automatically. Keep the OpenRouter key in the backend environment.
 
 ## Host it
 
