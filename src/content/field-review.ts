@@ -3,6 +3,7 @@ import type { ExtensionResponse } from "./messages";
 import { detectFormFields, type DetectedField } from "./field-detector";
 import { mapFields, type MappedField } from "./field-mapper";
 import { mapSavedFacts } from "./fact-mapper";
+import { BLOCKED_QUESTIONS, CONTEXT_DEPENDENT_QUESTIONS, getFactQuestion } from "./fact-question";
 import { startFactCapture } from "./fact-capture";
 import { questionGroups } from "./question-groups";
 import { attachmentRows, detectResumeInputs, resumeState } from "./resume-upload";
@@ -86,10 +87,14 @@ export const summarizeFields = (
     detectedCount: questions.length + attachments.length,
     resumeDetected: Boolean(resumeInput),
     resumeConfirmed: attachments.some(row => row.filled) || inputs.some(isFilled),
-    fields: questions.map(group => ({
-      recognized: group.some(({ element }) => recognized.has(element)),
-      filled: group.some(({ element }) => isFilled(element)),
-    })).concat(attachments),
+    fields: questions.map(group => {
+      const matched = group.some(({ element }) => recognized.has(element));
+      const filled = group.some(({ element }) => isFilled(element));
+      const question = !matched && !filled && group[0].type === "textarea" ? getFactQuestion(group[0]) : "";
+      const draftQuestion = question.length <= 1_000 && CONTEXT_DEPENDENT_QUESTIONS.test(question) &&
+        !BLOCKED_QUESTIONS.test(question) ? question : undefined;
+      return { recognized: matched, filled, ...(draftQuestion && { draftQuestion }) };
+    }).concat(attachments),
   };
 };
 
