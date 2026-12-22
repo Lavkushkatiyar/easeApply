@@ -3,6 +3,8 @@ import type { DetectedField } from "./field-detector";
 
 export const BLOCKED_QUESTIONS =
     /\b(password|passcode|otp|pin|aadhaar|passport|bank account|cvv|security code|credit card|social security|ssn|one[- ]time code)\b/i;
+export const CONTEXT_DEPENDENT_QUESTIONS =
+    /\b(this company|this role|this position|this employer)\b/i;
 
 const getLabel = (field: DetectedField): string => {
     const { element } = field;
