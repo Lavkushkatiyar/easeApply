@@ -42,7 +42,7 @@ The extension sends `applicantContext` to this backend when a saved profile exis
 }
 ```
 
-`socialLinks` contains saved LinkedIn, GitHub, portfolio, and LeetCode URLs when available. For a named non-free model, the backend includes `applicantContext` in the model request and requires [OpenRouter's zero-data-retention routing](https://openrouter.ai/docs/guides/routing/provider-selection#zero-data-retention-enforcement) with data collection denied. A successful response includes `usedApplicantContext: true` so the extension can use the answer directly. Free models and OpenRouter model aliases use public job fields only.
+`socialLinks` contains saved LinkedIn, GitHub, portfolio, and LeetCode URLs when available. For a named non-free model, the backend includes `applicantContext` in the model request and requires [OpenRouter's zero-data-retention routing](https://openrouter.ai/docs/guides/routing/provider-selection#zero-data-retention-enforcement) with data collection denied. A successful response includes `usedApplicantContext: true` when the model received the profile. Free models and OpenRouter model aliases receive the public job fields and saved social URLs as a top-level `socialLinks` field.
 
 ## Connect the side panel
 

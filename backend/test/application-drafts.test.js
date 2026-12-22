@@ -80,28 +80,35 @@ test("rejects invalid job fields before calling OpenRouter", async testContext =
   assert.equal(providerCalls, 0);
 });
 
-test("keeps both new and legacy applicant fields out of a free-model request", async testContext => {
+test("sends saved social URLs unchanged to free models without other profile fields", async testContext => {
   const input = { ...publicJob, roleSummary: "Build APIs for hospital teams." };
-  const answer = "The chance to build APIs for hospital teams caught my attention.";
+  const socialLinks = {
+    github: "https://github.com/Example/",
+    portfolio: "https://example.org/work%20samples?source=profile#projects",
+  };
+  const opening = "The chance to build APIs for hospital teams caught my attention.";
+  const portfolio = `Portfolio: ${socialLinks.portfolio}`;
+  const github = `GitHub: ${socialLinks.github}`;
   const endpoint = await startDraftEndpoint(testContext, {
     fetchRequest: async (_url, request) => {
       const body = JSON.parse(request.body);
       assert.equal(body.model, "nvidia/nemotron-3.5-super-vl:free");
       assert.deepEqual(body.provider, { require_parameters: true });
       assert.deepEqual(body.reasoning, { enabled: false });
-      assert.deepEqual(JSON.parse(body.messages[1].content), input);
+      assert.deepEqual(JSON.parse(body.messages[1].content), { ...input, socialLinks });
       return Response.json({ choices: [{
         finish_reason: "stop",
-        message: { content: JSON.stringify({ answer }) },
+        message: { content: JSON.stringify({ answer: `${opening} ${portfolio} ${github}` }) },
       }] });
     },
   });
 
   const response = await postDraft(endpoint, {
-    ...input, applicantContext, applicant: { email: "example@example.com", skills: ["Python"] },
+    ...input, applicantContext: { ...applicantContext, socialLinks },
+    applicant: { email: "example@example.com", skills: ["Python"] },
   });
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { answer });
+  assert.deepEqual(await response.json(), { answer: `${opening}\n\n${portfolio}\n${github}` });
 });
 
 test("drops example social links and their introduction when the model received no profile", async testContext => {

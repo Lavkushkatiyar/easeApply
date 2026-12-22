@@ -86,12 +86,14 @@ export const createOpenRouterProvider = (apiKey, model, fetchRequest = fetch) =>
 
   return async function requestDraft(input) {
     const applicantContext = canRouteApplicantContext ? input.applicantContext : undefined;
+    const socialLinks = input.applicantContext?.socialLinks;
     const modelInput = {
       application: { title: input.application.title, company: input.application.company },
       question: input.question,
       companySummary: input.companySummary,
       roleSummary: input.roleSummary,
       ...(applicantContext && { applicantContext }),
+      ...(!applicantContext && socialLinks && { socialLinks }),
     };
     const signal = AbortSignal.timeout(30_000);
     try {
@@ -128,7 +130,7 @@ export const createOpenRouterProvider = (apiKey, model, fetchRequest = fetch) =>
         throw new DraftProviderError(502, "The drafting provider returned an incomplete answer.");
       }
       const draft = draftResponseSchema.parse(JSON.parse(completion.message.content));
-      const answer = formatDraftAnswer(draft.answer, applicantContext?.socialLinks);
+      const answer = formatDraftAnswer(draft.answer, socialLinks);
       return { ...draftResponseSchema.parse({ answer }), ...(applicantContext && { usedApplicantContext: true }) };
     } catch (error) {
       if (error instanceof DraftProviderError) throw error;
