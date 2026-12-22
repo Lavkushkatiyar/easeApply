@@ -12,6 +12,7 @@ export interface ExtensionMessage {
 export interface FieldReview {
   recognized: boolean;
   filled: boolean;
+  draftQuestion?: string;
 }
 
 export interface ExtensionResponse {
