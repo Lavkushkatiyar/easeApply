@@ -32,7 +32,8 @@ export function ApplicationDraftPanel({ application, endpoint, questions, fillab
 
     try {
       const provider = createDraftProvider(endpoint, controller.signal);
-      const draft = await draftApplicationAnswer(provider, { application, question });
+      const { companySummary, roleSummary } = application;
+      const draft = await draftApplicationAnswer(provider, { application, question, companySummary, roleSummary });
       if (!controller.signal.aborted) setAnswer(draft);
     } catch (issue) {
       if (!controller.signal.aborted) {

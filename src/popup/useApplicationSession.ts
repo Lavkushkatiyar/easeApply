@@ -165,7 +165,11 @@ export function useApplicationSession() {
       showSession({
         ...scanned,
         predictions: message.predictions ?? {},
-        result: { ...response, application: scanned.result.application, detectedCount: response.fields.length },
+        result: {
+          ...response,
+          application: nextAction === "review" ? response.application : scanned.result.application,
+          detectedCount: response.fields.length,
+        },
         completed: scanned.completed || nextAction === "fill",
       });
 

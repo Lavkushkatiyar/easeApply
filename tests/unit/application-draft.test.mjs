@@ -8,6 +8,7 @@ const draftInput = {
   application: { title: "Backend Intern", company: "EaseOps" },
   question: "What interests you about working for this company?",
   companySummary: "EaseOps builds software for hospital operations.",
+  roleSummary: "Build backend APIs for hospital teams.",
 };
 
 test("sends the application context and returns the validated draft", async () => {
