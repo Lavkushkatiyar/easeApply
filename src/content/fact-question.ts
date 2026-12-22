@@ -61,3 +61,11 @@ export const getFactQuestion = (
     if (datePart(element, label) || dateControl(field, label) || ["date", "month"].includes(field.type)) return "";
     return label;
 };
+
+export function getDraftQuestion(field: DetectedField): string | undefined {
+    if (field.type !== "textarea") return;
+    const question = getFactQuestion(field);
+    if (question.length <= 1_000 && CONTEXT_DEPENDENT_QUESTIONS.test(question) && !BLOCKED_QUESTIONS.test(question)) {
+        return question;
+    }
+}

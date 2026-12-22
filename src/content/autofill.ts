@@ -79,8 +79,17 @@ const setFieldValue = (element: FormElement, value: string): boolean => {
   return element.value === value;
 };
 
-const fillTextarea = (element: HTMLTextAreaElement, value: string): boolean =>
-  !isReadOnly(element) && setFieldValue(element, value);
+const fillTextarea = (element: HTMLTextAreaElement, value: string): boolean => {
+  if (isReadOnly(element)) return false;
+
+  // React tracks assignments through its instance setter. Use the native setter
+  // so the input event is observed as a change in controlled textareas.
+  const nativeSetter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+  if (!nativeSetter) return setFieldValue(element, value);
+  nativeSetter.call(element, value);
+  dispatchFieldEvents(element);
+  return element.value === value;
+};
 
 const fillInput = (
   element: HTMLInputElement,

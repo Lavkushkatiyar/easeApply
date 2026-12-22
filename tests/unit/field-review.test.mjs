@@ -28,4 +28,10 @@ test("offers a draft only for unanswered employer-specific textareas", context =
     { recognized: false, filled: false },
     { recognized: false, filled: false },
   ]);
+
+  document.location = { hostname: "wellfound.com" };
+  const wellfoundReview = summarizeFields([textarea(question)], []);
+  assert.deepEqual(wellfoundReview.fields, [
+    { recognized: false, filled: false, draftQuestion: question, draftFillAvailable: true },
+  ]);
 });

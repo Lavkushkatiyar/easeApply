@@ -1,5 +1,5 @@
 import { recognize, type Predictions } from "../content/recognition";
-import type { ExtensionMessage } from "../content/messages";
+import type { DraftFillRequest, ExtensionMessage } from "../content/messages";
 import { getResume } from "../storage/resume-storage";
 import { predictQuestions } from "./embeddings";
 import { getResumePayload } from "./resume-client";
@@ -16,12 +16,14 @@ const types: Record<PanelAction, ExtensionMessage["type"]> = {
   fill: "AUTOFILL_FIELDS",
   attach: "UPLOAD_RESUME",
   focus: "FOCUS_REMAINING",
+  fillDraft: "FILL_DRAFT",
 };
 
-export async function prepareRequest(nextAction: PanelAction, scanned: ApplicationTarget, resumeDetected: boolean) {
+export async function prepareRequest(nextAction: PanelAction, scanned: ApplicationTarget, resumeDetected: boolean, draft?: DraftFillRequest) {
   const notices: string[] = [];
   const target = { documentId: scanned.documentId };
   const message: ExtensionMessage = { type: types[nextAction], predictions: scanned.predictions };
+  if (nextAction === "fillDraft") message.draft = draft;
 
   if (nextAction === "review" || nextAction === "fill") {
     const { questions } = await chrome.tabs.sendMessage(scanned.tabId, { type: "GET_QUESTIONS" }, target);
@@ -35,7 +37,7 @@ export async function prepareRequest(nextAction: PanelAction, scanned: Applicati
   }
 
   try {
-    if (nextAction === "review") message.resumeAvailable = Boolean(await getResume());
+    if (nextAction === "review" || (nextAction === "fillDraft" && resumeDetected)) message.resumeAvailable = Boolean(await getResume());
     if (nextAction === "attach" || (nextAction === "fill" && resumeDetected)) {
       message.resume = await getResumePayload();
       if (!message.resume) notices.push("No saved CV found. Add one in your profile.");

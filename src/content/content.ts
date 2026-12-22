@@ -1,4 +1,4 @@
-import { focusRemaining, handleAutofill, handleFieldReview, handleResumeUpload, resetReviewPosition } from "./application-actions";
+import { focusRemaining, handleAutofill, handleDraftFill, handleFieldReview, handleResumeUpload, resetReviewPosition } from "./application-actions";
 import { unresolvedQuestions } from "./field-mapper";
 import { detectApplication, detectApplicationFields } from "./field-review";
 import { observeFormChanges } from "./form-changes";
@@ -36,6 +36,8 @@ const handleMessage = (
       return reply(handleResumeUpload(message), "Resume attachment failed.");
     case "AUTOFILL_FIELDS":
       return reply(handleAutofill(message), "Autofill failed");
+    case "FILL_DRAFT":
+      return reply(handleDraftFill(message), "Could not fill the Wellfound draft.");
     default:
       return false;
   }

@@ -280,7 +280,7 @@
   font-size: 13px;
 }
 
-.draft-card :is(select, input[type="password"], textarea) {
+.draft-card :is(select, textarea) {
   width: 100%;
   margin-top: 5px;
   padding: 8px;
@@ -288,12 +288,6 @@
   border-radius: 8px;
   background: #fffdf8;
   font: inherit;
-}
-
-.draft-profile-option {
-  display: flex;
-  align-items: flex-start;
-  gap: 7px;
 }
 
 .suggestion-card h2 {
