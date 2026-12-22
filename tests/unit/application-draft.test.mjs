@@ -42,7 +42,7 @@ test("reports invalid draft request fields", async () => {
   );
 });
 
-test("posts profile context to Express and adds the local example when needed", async context => {
+test("posts profile context to Express and preserves the returned multiline draft", async context => {
   let profileReads = 0;
   const otherProjects = ["Meal planner", "Image gallery", "Calendar"].map(title => ({
     title, description: "Created a mobile layout", technologies: ["CSS"],
@@ -55,9 +55,13 @@ test("posts profile context to Express and adds the local example when needed", 
         linkedin: " https://www.linkedin.com/in/example ", github: "https://github.com/example",
         portfolio: "javascript:alert(1)", leetcode: "",
       },
-      experience: [{ company: "Previous employer", jobTitle: "Developer", responsibilities: ["Built an API"] }],
+      experience: [{
+        company: "Previous employer", jobTitle: "Developer", responsibilities: ["Built an API"],
+        startDate: "2024", endDate: "2025-01-15", current: true,
+      }],
       projects: [...otherProjects, {
         title: "Inventory tracker", description: "Built a backend API for tracking equipment and verified it with 700 tests.", technologies: ["Python"],
+        startDate: "2025-06-01", endDate: "2025-08",
         githubUrl: "https://example.com/private-repo",
       }],
     } };
@@ -65,38 +69,42 @@ test("posts profile context to Express and adds the local example when needed", 
   context.after(() => { delete globalThis.chrome; });
 
   const calls = [];
+  const answer = "I like the focus on hospital operations. I've built and tested backend APIs.\n\nHere are some of my projects:\nGitHub: https://github.com/example\nLinkedIn: https://www.linkedin.com/in/example";
   const endpoint = "https://drafts.example.com/api/application-drafts";
   const provider = createDraftProvider(endpoint, new AbortController().signal, async (url, request) => {
     assert.equal(url.href, endpoint);
     assert.deepEqual(request.headers, { "Content-Type": "application/json" });
     assert.equal(request.redirect, "error");
     calls.push(JSON.parse(request.body));
-    return Response.json({ answer: "I like the focus on hospital operations. [[APPLICANT_EXAMPLE]]. I'd like to bring that experience to this role." });
+    return Response.json({ answer });
   });
 
   const draft = await draftApplicationAnswer(provider, draftInput);
   assert.equal(profileReads, 1);
   assert.deepEqual(calls, [{
     ...draftInput,
-    includeApplicantExample: true,
     applicantContext: {
       achievements: [{
         text: "Built a backend API for tracking equipment and verified it with 700 tests.",
         source: { kind: "project", title: "Inventory tracker" },
       }],
-      experiences: [{ company: "Previous employer", jobTitle: "Developer", responsibilities: ["Built an API"] }],
+      experiences: [{
+        company: "Previous employer", jobTitle: "Developer", responsibilities: ["Built an API"],
+        startDate: "2024", current: true,
+      }],
       projects: [{
         title: "Inventory tracker", description: "Built a backend API for tracking equipment and verified it with 700 tests.",
         technologies: ["Python"],
+        startDate: "2025-06-01", endDate: "2025-08",
       }, ...otherProjects.slice(0, 2)],
       skills: ["Python"],
       socialLinks: { linkedin: "https://www.linkedin.com/in/example", github: "https://github.com/example" },
     },
   }]);
-  assert.equal(draft, "I like the focus on hospital operations. In my Inventory tracker project, I built a backend API for tracking equipment and verified it with 700 tests. I'd like to bring that experience to this role.");
+  assert.equal(draft, answer);
 });
 
-test("keeps the local work example even when the model omits the placeholder", async context => {
+test("does not append saved experience to a public-only draft", async context => {
   globalThis.chrome = { storage: { local: { get: async () => ({ userProfile: {
     experience: [{ jobTitle: "Backend Intern", responsibilities: ["Wrote tests for the scheduling API"] }],
   } }) } } };
@@ -104,7 +112,7 @@ test("keeps the local work example even when the model omits the placeholder", a
   const provider = { async callDraftTool() { return { answer: "I'd like to work on hospital software." }; } };
 
   const draft = await draftApplicationAnswer(provider, draftInput);
-  assert.equal(draft, "I'd like to work on hospital software.\n\nIn my Backend Intern role, I wrote tests for the scheduling API.");
+  assert.equal(draft, "I'd like to work on hospital software.");
 });
 
 test("uses the model's personalized answer without appending a second profile example", async context => {
@@ -126,7 +134,6 @@ test("uses the model's personalized answer without appending a second profile ex
     async callDraftTool(input) {
       assert.deepEqual(input, {
         ...draftInput,
-        includeApplicantExample: true,
         applicantContext: {
           achievements: [
             { text: "Reduced backend latency by 35%.", source: { kind: "experience", title: "Backend Intern" } },

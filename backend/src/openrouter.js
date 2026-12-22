@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { draftResponseSchema } from "./contracts.js";
+import { formatDraftAnswer } from "./draft-format.js";
 
 const openRouterUrl = "https://openrouter.ai/api/v1/chat/completions";
 const responseFormat = {
@@ -59,8 +60,19 @@ const draftInstructions = [
 
   "Never invent achievements, metrics, skills, technologies, qualifications, professional experience, or interactions with the company. Do not imply professional experience with a technology when the applicant has only used it in a personal project.",
 
-  "Return a complete, self-contained answer without headings, bullet points, or additional commentary.",
+  "Use the supplied socialLinks to support the applicant's experience and projects when relevant to the application question.",
+
+  "Include at most two social links. If a portfolio is available, prefer the portfolio and GitHub. Otherwise, prefer GitHub and LinkedIn. If only one relevant link is available, include only that link.",
+
+  "Introduce the links naturally after explaining the applicant's relevant work or experience. Use simple phrases such as 'You can check out some of my work here' or 'I've shared some of my projects here'.",
+
+  "Place each selected link on a separate line with a short, clear label for readability.",
+
+  "Use the exact URLs supplied in socialLinks. Never generate, modify, shorten, or invent URLs.",
+
+  "Do not include social links when they are irrelevant to the application question. Avoid repeating links or forcing a promotional closing into every response.",
 ].join("\n");
+
 
 export class DraftProviderError extends Error {
   constructor(status, message) {
@@ -74,16 +86,15 @@ export const createOpenRouterProvider = (apiKey, model, fetchRequest = fetch) =>
 
   return async function requestDraft(input) {
     const applicantContext = canRouteApplicantContext ? input.applicantContext : undefined;
+    const socialLinks = input.applicantContext?.socialLinks;
     const modelInput = {
       application: { title: input.application.title, company: input.application.company },
       question: input.question,
       companySummary: input.companySummary,
       roleSummary: input.roleSummary,
-      ...(applicantContext ? { applicantContext } : { includeApplicantExample: input.includeApplicantExample }),
+      ...(applicantContext && { applicantContext }),
+      ...(!applicantContext && socialLinks && { socialLinks }),
     };
-    const instructions = modelInput.includeApplicantExample
-      ? `${draftInstructions}\nInsert [[APPLICANT_EXAMPLE]] exactly once as a standalone sentence where the extension can add the saved project or work example.`
-      : `${draftInstructions}\nWrite the full answer without placeholders.`;
     const signal = AbortSignal.timeout(30_000);
     try {
       const response = await fetchRequest(openRouterUrl, {
@@ -93,7 +104,7 @@ export const createOpenRouterProvider = (apiKey, model, fetchRequest = fetch) =>
         body: JSON.stringify({
           model,
           messages: [
-            { role: "system", content: instructions },
+            { role: "system", content: draftInstructions },
             { role: "user", content: JSON.stringify(modelInput) },
           ],
           max_tokens: 800,
@@ -119,7 +130,8 @@ export const createOpenRouterProvider = (apiKey, model, fetchRequest = fetch) =>
         throw new DraftProviderError(502, "The drafting provider returned an incomplete answer.");
       }
       const draft = draftResponseSchema.parse(JSON.parse(completion.message.content));
-      return applicantContext ? { ...draft, usedApplicantContext: true } : draft;
+      const answer = formatDraftAnswer(draft.answer, socialLinks);
+      return { ...draftResponseSchema.parse({ answer }), ...(applicantContext && { usedApplicantContext: true }) };
     } catch (error) {
       if (error instanceof DraftProviderError) throw error;
       if (signal.aborted) throw new DraftProviderError(504, "The drafting provider timed out.");

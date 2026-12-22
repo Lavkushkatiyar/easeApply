@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { Input } from "../../components/Input";
 import type { ProjectEntry } from "../profile.types";
+import { profileDateProps } from "../../utils/date";
 
 interface ProjectInformationProps {
   project: ProjectEntry;
@@ -16,6 +17,12 @@ export function ProjectInformation({ project, onChange }: ProjectInformationProp
         onChange={event => onChange({ ...project, title: event.target.value })} />
       <Input id={`${id}-technologies`} label="Technologies (comma-separated)" value={project.technologies.join(",")}
         onChange={event => onChange({ ...project, technologies: event.target.value.split(",") })} />
+      <Input id={`${id}-startDate`} label="Start date" value={project.startDate}
+        {...profileDateProps(project.startDate, { max: project.endDate || undefined })}
+        onChange={event => onChange({ ...project, startDate: event.target.value })} />
+      <Input id={`${id}-endDate`} label="End date" value={project.endDate}
+        {...profileDateProps(project.endDate, { min: project.startDate || undefined })}
+        onChange={event => onChange({ ...project, endDate: event.target.value })} />
       <div className="sm:col-span-2">
         <label htmlFor={`${id}-description`} className="mb-1.5 block text-sm font-medium text-[#252923]">
           What you built

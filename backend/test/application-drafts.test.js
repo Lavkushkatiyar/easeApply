@@ -11,8 +11,11 @@ const publicJob = {
 };
 const applicantContext = {
   achievements: [{ text: "Wrote 700 tests.", source: { kind: "project", title: "Inventory tracker" } }],
-  experiences: [{ jobTitle: "Backend Intern", responsibilities: ["Built an API."] }],
-  projects: [{ title: "Inventory tracker", description: "Wrote 700 tests.", technologies: ["Python"] }],
+  experiences: [{ jobTitle: "Backend Intern", responsibilities: ["Built an API."], startDate: "2024", current: true }],
+  projects: [{
+    title: "Inventory tracker", description: "Wrote 700 tests.", technologies: ["Python"],
+    startDate: "2025-06-01", endDate: "2025-08",
+  }],
   skills: ["Python"],
   socialLinks: { linkedin: "https://www.linkedin.com/in/example", github: "https://github.com/example" },
 };
@@ -77,33 +80,63 @@ test("rejects invalid job fields before calling OpenRouter", async testContext =
   assert.equal(providerCalls, 0);
 });
 
-test("keeps both new and legacy applicant fields out of a free-model request", async testContext => {
-  const input = { ...publicJob, roleSummary: "Build APIs for hospital teams.", includeApplicantExample: true };
-  const answer = "The chance to build APIs for hospital teams caught my attention. [[APPLICANT_EXAMPLE]]";
+test("sends saved social URLs unchanged to free models without other profile fields", async testContext => {
+  const input = { ...publicJob, roleSummary: "Build APIs for hospital teams." };
+  const socialLinks = {
+    github: "https://github.com/Example/",
+    portfolio: "https://example.org/work%20samples?source=profile#projects",
+  };
+  const opening = "The chance to build APIs for hospital teams caught my attention.";
+  const portfolio = `Portfolio: ${socialLinks.portfolio}`;
+  const github = `GitHub: ${socialLinks.github}`;
   const endpoint = await startDraftEndpoint(testContext, {
     fetchRequest: async (_url, request) => {
       const body = JSON.parse(request.body);
       assert.equal(body.model, "nvidia/nemotron-3.5-super-vl:free");
       assert.deepEqual(body.provider, { require_parameters: true });
       assert.deepEqual(body.reasoning, { enabled: false });
-      assert.deepEqual(JSON.parse(body.messages[1].content), input);
-      assert.match(body.messages[0].content, /\[\[APPLICANT_EXAMPLE\]\]/);
+      assert.deepEqual(JSON.parse(body.messages[1].content), { ...input, socialLinks });
       return Response.json({ choices: [{
         finish_reason: "stop",
-        message: { content: JSON.stringify({ answer }) },
+        message: { content: JSON.stringify({ answer: `${opening} ${portfolio} ${github}` }) },
       }] });
     },
   });
 
   const response = await postDraft(endpoint, {
-    ...input, applicantContext, applicant: { email: "example@example.com", skills: ["Python"] },
+    ...input, applicantContext: { ...applicantContext, socialLinks },
+    applicant: { email: "example@example.com", skills: ["Python"] },
   });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { answer: `${opening}\n\n${portfolio}\n${github}` });
+});
+
+test("drops example social links and their introduction when the model received no profile", async testContext => {
+  const answer = "I'd love to learn how you handle voice interactions at scale.";
+  const inventedFooter = String.raw`You can check out some of my work here: Portfolio: https\://example.com/portfolio GitHub: https\://github.com/example`;
+  const endpoint = await startDraftEndpoint(testContext, {
+    fetchRequest: async () => Response.json({ choices: [{
+      finish_reason: "stop",
+      message: { content: JSON.stringify({ answer: `${answer} ${inventedFooter}` }) },
+    }] }),
+  });
+
+  const response = await postDraft(endpoint, publicJob);
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { answer });
 });
 
 test("sends profile evidence to an eligible model and reports that the model received it", async testContext => {
-  const answer = "I wrote 700 tests on an inventory tracker, so I was drawn to your work on reliable hospital software.";
+  const opening = "I wrote 700 tests on an inventory tracker, so I was drawn to your work on reliable hospital software.";
+  const close = "I'd be happy to share what I learned.";
+  const intro = "You can check out some of my work here:";
+  const github = "GitHub: https://github.com/example";
+  const linkedin = "LinkedIn: https://www.linkedin.com/in/example";
+  const answer = `${opening}\n\n${close}\n\n${intro}\n${github}\n${linkedin}`;
+  const rawAnswers = [
+    answer.replaceAll("\n", "\r\n"),
+    `${opening} ${intro} Portfolio: https://example.com/portfolio ${github.replace("https:", String.raw`https\:`)} ${linkedin} ${close}`,
+  ];
   const endpoint = await startDraftEndpoint(testContext, {
     model: "openai/gpt-4o-mini",
     fetchRequest: async (_url, request) => {
@@ -112,14 +145,16 @@ test("sends profile evidence to an eligible model and reports that the model rec
       assert.deepEqual(body.provider, { require_parameters: true, zdr: true, data_collection: "deny" });
       return Response.json({ choices: [{
         finish_reason: "stop",
-        message: { content: JSON.stringify({ answer }) },
+        message: { content: JSON.stringify({ answer: rawAnswers.shift() }) },
       }] });
     },
   });
 
-  const response = await postDraft(endpoint, { ...publicJob, applicantContext, includeApplicantExample: true });
-  assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { answer, usedApplicantContext: true });
+  for (let index = 0; index < 2; index++) {
+    const response = await postDraft(endpoint, { ...publicJob, applicantContext });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { answer, usedApplicantContext: true });
+  }
 });
 
 test("validates and preserves the applicant context for a private provider adapter", async testContext => {

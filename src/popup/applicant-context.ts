@@ -1,13 +1,18 @@
 import type { UserProfile } from "../profile/profile.types";
 import { normalizeText } from "../utils/utils";
 
+interface ApplicantDates {
+    startDate?: string;
+    endDate?: string;
+}
+
 export interface ApplicantContext {
     achievements: Array<{
         text: string;
         source: { kind: "experience" | "project"; title: string };
     }>;
-    experiences: Array<{ jobTitle: string; company?: string; responsibilities: string[] }>;
-    projects: Array<{ title: string; description: string; technologies: string[] }>;
+    experiences: Array<ApplicantDates & { jobTitle: string; company?: string; current?: boolean; responsibilities: string[] }>;
+    projects: Array<ApplicantDates & { title: string; description: string; technologies: string[] }>;
     skills: string[];
     socialLinks?: Partial<UserProfile["links"]>;
 }
@@ -16,6 +21,17 @@ const measuredOutcome = /\b\d+(?:[.,]\d+)*(?:\s*(?:%|×|x\b)|\+?\s+(?:tests?|use
 
 const cleanEvidence = (text: string, maxLength: number): string =>
     text.trim().replace(/^[•▪●*–—-]+\s*/, "").slice(0, maxLength).trim();
+
+const readDate = (value = ""): string | undefined => {
+    const date = value.trim();
+    return /^\d{4}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?$/.test(date) ? date : undefined;
+};
+
+function applicantDates(start: string, end: string): ApplicantDates {
+    const startDate = readDate(start);
+    const endDate = readDate(end);
+    return { ...(startDate && { startDate }), ...(endDate && { endDate }) };
+}
 
 function readSocialLinks(links: UserProfile["links"]): Partial<UserProfile["links"]> {
     const socialLinks: Partial<UserProfile["links"]> = {};
@@ -40,19 +56,22 @@ export function buildApplicantContext(profile: UserProfile, role: string): Appli
     const relevance = (text: string) => [...new Set(normalizeText(text).split(" "))]
         .filter(term => roleTerms.has(term)).length;
 
-    const experiences = profile.experience.map(({ jobTitle, company, responsibilities }) => ({
+    const experiences = profile.experience.map(({ jobTitle, company, responsibilities, startDate, endDate, current }) => ({
         jobTitle: cleanEvidence(jobTitle, 200),
         company: cleanEvidence(company, 200) || undefined,
+        ...applicantDates(startDate, current ? "" : endDate),
+        ...(current && { current }),
         responsibilities: responsibilities.map(item => cleanEvidence(item, 400)).filter(Boolean)
             .sort((a, b) => relevance(b) - relevance(a)).slice(0, 4),
     })).filter(entry => entry.jobTitle && entry.responsibilities.length)
         .map(entry => ({ entry, score: relevance(`${entry.jobTitle} ${entry.responsibilities.join(" ")}`) }))
         .sort((a, b) => b.score - a.score).slice(0, 3).map(({ entry }) => entry);
 
-    const projects = profile.projects.map(({ title, description, technologies }) => ({
+    const projects = profile.projects.map(({ title, description, technologies, startDate, endDate }) => ({
         title: cleanEvidence(title, 200),
         description: cleanEvidence(description, 600),
         technologies: technologies.map(technology => cleanEvidence(technology, 80)).filter(Boolean).slice(0, 8),
+        ...applicantDates(startDate, endDate),
     })).filter(project => project.title && project.description)
         .map(project => ({
             project,

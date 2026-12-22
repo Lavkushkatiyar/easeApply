@@ -5,7 +5,7 @@ import { formFixtures } from "../support/form-fixtures.mjs";
 
 const question = "What interests you about working for this company?";
 const application = { title: "Backend Intern", company: "EaseOps" };
-const answer = "I built a backend API and wrote over 700 tests for it.";
+const answer = "I built a backend API and wrote over 700 tests for it.\n\nYou can check out some of my work here:\nPortfolio: https://example.com/portfolio\nGitHub: https://github.com/example";
 const message = { type: "FILL_DRAFT", draft: { question, application, answer } };
 
 function setupApplication(context, { hostname = "wellfound.com", job = application } = {}) {
@@ -55,16 +55,17 @@ function setupApplication(context, { hostname = "wellfound.com", job = applicati
   };
 }
 
-test("fills only the matching Wellfound textarea and notifies a controlled form", async context => {
+test("preserves paragraph and link breaks in the matching Wellfound textarea", async context => {
   const addTextarea = setupApplication(context, { hostname: "www.wellfound.com" });
   const target = addTextarea();
   const other = addTextarea("Why are you interested in this role?");
 
-  const review = await handleDraftFill(message);
+  const review = await handleDraftFill({ ...message, draft: { ...message.draft, answer: answer.replaceAll("\n", "\r\n") } });
 
   assert.equal(review.filledCount, 1);
   assert.equal(review.fields[0].filled, true);
   assert.equal(target.acceptedValue, answer);
+  assert.equal(target.value, answer);
   assert.deepEqual(target.events, ["input", "change"]);
   assert.equal(other.value, "");
 });
