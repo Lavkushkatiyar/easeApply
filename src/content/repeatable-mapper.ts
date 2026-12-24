@@ -35,6 +35,10 @@ const sectionAliases: Record<
         "to": "employmentEnd",
         "title": "jobTitle",
         "description": "responsibilities",
+        "location": "employmentLocation",
+        "city": "employmentLocation",
+        "work location": "employmentLocation",
+        "workplace location": "employmentLocation",
     },
 
     projects: {
@@ -77,6 +81,7 @@ export const createEducationMapping = (entry: EducationEntry): FieldMapping => (
 export const createExperienceMapping = (entry: ExperienceEntry): FieldMapping => ({
     company: entry.company,
     jobTitle: entry.jobTitle,
+    employmentLocation: entry.location,
     employmentStart: entry.startDate,
     employmentEnd: entry.current ? undefined : entry.endDate,
     responsibilities: entry.responsibilities.join("\n"),
