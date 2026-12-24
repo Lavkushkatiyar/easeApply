@@ -11,7 +11,7 @@ export interface ApplicantContext {
         text: string;
         source: { kind: "experience" | "project"; title: string };
     }>;
-    experiences: Array<ApplicantDates & { jobTitle: string; company?: string; current?: boolean; responsibilities: string[] }>;
+    experiences: Array<ApplicantDates & { jobTitle: string; company?: string; location?: string; current?: boolean; responsibilities: string[] }>;
     projects: Array<ApplicantDates & { title: string; description: string; technologies: string[] }>;
     skills: string[];
     socialLinks?: Partial<UserProfile["links"]>;
@@ -56,9 +56,10 @@ export function buildApplicantContext(profile: UserProfile, role: string): Appli
     const relevance = (text: string) => [...new Set(normalizeText(text).split(" "))]
         .filter(term => roleTerms.has(term)).length;
 
-    const experiences = profile.experience.map(({ jobTitle, company, responsibilities, startDate, endDate, current }) => ({
+    const experiences = profile.experience.map(({ jobTitle, company, location, responsibilities, startDate, endDate, current }) => ({
         jobTitle: cleanEvidence(jobTitle, 200),
         company: cleanEvidence(company, 200) || undefined,
+        location: cleanEvidence(location, 200) || undefined,
         ...applicantDates(startDate, current ? "" : endDate),
         ...(current && { current }),
         responsibilities: responsibilities.map(item => cleanEvidence(item, 400)).filter(Boolean)
