@@ -1,8 +1,7 @@
 import { detectFormFields } from "./field-detector";
-
 import {
     getSectionType,
-    sectionContainer,
+    getRecordIdentity,
     type SectionType,
 } from "./repeatable-mapper";
 
@@ -16,14 +15,12 @@ export interface RepeatableSection {
 
 const addButtonAliases: Record<SectionType, string[]> = {
     education: [
-        "add another",
         "add education",
         "add another education",
         "add qualification",
     ],
 
     experience: [
-        "add another",
         "add experience",
         "add work experience",
         "add another experience",
@@ -31,18 +28,25 @@ const addButtonAliases: Record<SectionType, string[]> = {
     ],
 
     projects: [
-        "add another",
         "add project",
         "add another project",
     ],
 
     certifications: [
-        "add another",
         "add certification",
         "add another certification",
         "add certificate",
     ],
 };
+
+const sectionHeadingAliases: Record<SectionType, string[]> = {
+    education: ["education", "qualifications"],
+    experience: ["experience", "work experience", "employment"],
+    projects: ["projects"],
+    certifications: ["certifications", "certificates"],
+}
+
+
 
 const getButtonLabel = (
     button: HTMLButtonElement,
@@ -53,14 +57,44 @@ const getButtonLabel = (
         "",
     );
 
+
+const getSectionHeading = (element: Element): string => {
+    const references = element.getAttribute("aria-labelledby");
+
+    if (!references?.trim()) return "";
+
+    const heading = references
+        .trim()
+        .split(/\s+/)
+        .map(
+            id =>
+                element.ownerDocument
+                    .getElementById(id)
+                    ?.textContent ?? "",
+        )
+        .join(" ");
+
+    return normalizeText(heading);
+};
 const getButtonSectionType = (
     button: HTMLButtonElement,
 ): SectionType | undefined => {
+    const section = button.closest("[aria-labelledby]");
+    const types = Object.keys(addButtonAliases) as SectionType[];
+
+    if (section) {
+        const heading = getSectionHeading(section);
+
+        const type = types.find(type =>
+            sectionHeadingAliases[type].includes(heading),
+        );
+
+        if (type) return type;
+    }
+
     const label = getButtonLabel(button);
 
-    return (
-        Object.keys(addButtonAliases) as SectionType[]
-    ).find((type) =>
+    return types.find(type =>
         addButtonAliases[type].includes(label),
     );
 };
@@ -83,7 +117,7 @@ export const detectRepeatableSections = (
 ): RepeatableSection[] => {
     const buttons = Array.from(
         root.querySelectorAll<HTMLButtonElement>(
-            'button[type="button"]',
+            'button[type="button"], button[data-automation-id="add-button"]',
         ),
     ).filter(isAvailableButton);
 
@@ -93,9 +127,10 @@ export const detectRepeatableSections = (
         const type = getButtonSectionType(button);
 
         if (type) {
+
             sections.push({
                 type,
-                root: getFormRoot(button),
+                root: button.closest("[aria-labelledby]") ?? getFormRoot(button),
                 addButton: button,
             });
         }
@@ -113,17 +148,16 @@ export const detectRepeatableSections = (
 
 export const getRepeatableContainers = (
     section: RepeatableSection,
-): Element[] => {
+): (Element | string)[] => {
     const containers = detectFormFields(section.root)
         .filter(
-            (field) =>
-                getFormRoot(field.element) === section.root &&
+            field =>
                 getSectionType(field.element) === section.type,
         )
-        .map((field) => sectionContainer(field.element))
+        .map(field => getRecordIdentity(field.element))
         .filter(
-            (container): container is Element =>
-                container !== null,
+            (identity): identity is Element | string =>
+                identity !== null,
         );
 
     return Array.from(new Set(containers));
