@@ -31,6 +31,7 @@ export interface CertificationEntry {
 export interface ExperienceEntry {
   company: string;
   jobTitle: string;
+  location: string;
   startDate: string;
   endDate: string;
   responsibilities: string[];
@@ -78,6 +79,7 @@ export const createEducationEntry = (): EducationEntry => ({
 export const createExperienceEntry = (): ExperienceEntry => ({
   company: "",
   jobTitle: "",
+  location: "",
   startDate: "",
   endDate: "",
   responsibilities: [],
