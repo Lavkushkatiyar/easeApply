@@ -281,6 +281,7 @@ export const fieldDefinitions = {
     "Official job title",
     "Position held",
   ],
+  employmentLocation: ["employment location", "work location", "workplace location"],
   currentJobTitle: [
     "Current designation",
     "Current job title",

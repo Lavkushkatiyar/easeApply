@@ -113,7 +113,16 @@ export const handleAutofill = async (message: ExtensionMessage): Promise<Extensi
   const profile = await getProfile();
   if (!profile) return { error: "No saved profile found" };
 
-  await prepareRepeatableSections(createRepeatableMappings(profile));
+  const mappings = createRepeatableMappings(profile);
+
+  console.debug("[ApplyEase] Required records:", {
+    experience: mappings.experience.length,
+    education: mappings.education.length,
+  });
+
+  const results = await prepareRepeatableSections(mappings);
+
+  console.table(results);
   const fields = detectApplicationFields();
   const mappedFields = await mapAnswers(fields, profile, message.predictions);
   resetReviewPosition();

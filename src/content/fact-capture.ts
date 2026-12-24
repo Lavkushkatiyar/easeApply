@@ -1,5 +1,6 @@
 import { BLOCKED_QUESTIONS, getChoiceGroup, getChoiceLabel, getFactQuestion } from "./fact-question";
 import { getListbox, isCombobox, waitForValue } from "./combobox";
+import { getSectionType } from "./repeatable-mapper";
 import type { DetectedField } from "./field-detector";
 import type { FactAnswer } from "../storage/fact-storage";
 
@@ -61,7 +62,7 @@ const registerComboboxCapture = (
         const field = getFields().find(({ element, isCombobox: combo }) =>
             combo && isCombobox(element) && (element === trigger || (listbox && getListbox(element) === listbox)),
         );
-        if (!field) return;
+        if (!field || getSectionType(field.element)) return;
 
         const question = getFactQuestion(field);
 
@@ -164,7 +165,7 @@ export const startFactCapture = (
 
     const suggest = (target: EventTarget) => {
         const field = session.getFields().find(item => item.element === target);
-        if (!field || field.isCombobox) return;
+        if (!field || field.isCombobox || getSectionType(field.element)) return;
 
         const question = getFactQuestion(field);
         if (!question || BLOCKED_QUESTIONS.test(question)) return;

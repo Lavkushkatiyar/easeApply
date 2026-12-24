@@ -16,7 +16,12 @@ export interface ResumeUploadResult {
     error?: string;
 }
 
-const CV_GROUP = '[aria-labelledby~="Resume/CV-section"]';
+const CV_GROUP = [
+    '[aria-labelledby~="Resume/CV-section"]',
+    '[aria-labelledby~="Application-Attachments-section"]',
+    '[aria-labelledby~="Resume-section"]',
+    '[aria-labelledby~="CV-section"]',
+].join(", ");
 const UPLOAD_ITEM = '[data-automation-id="file-upload-item"]';
 const ITEM_NAME = '[data-automation-id="file-upload-item-name"]';
 const SUCCESS = '[data-automation-id="file-upload-successful"]';

@@ -56,7 +56,8 @@ test("posts profile context to Express and preserves the returned multiline draf
         portfolio: "javascript:alert(1)", leetcode: "",
       },
       experience: [{
-        company: "Previous employer", jobTitle: "Developer", responsibilities: ["Built an API"],
+        company: "Previous employer", jobTitle: "Developer", location: "Toronto, Canada",
+        responsibilities: ["Built an API"],
         startDate: "2024", endDate: "2025-01-15", current: true,
       }],
       projects: [...otherProjects, {
@@ -89,7 +90,8 @@ test("posts profile context to Express and preserves the returned multiline draf
         source: { kind: "project", title: "Inventory tracker" },
       }],
       experiences: [{
-        company: "Previous employer", jobTitle: "Developer", responsibilities: ["Built an API"],
+        company: "Previous employer", jobTitle: "Developer", location: "Toronto, Canada",
+        responsibilities: ["Built an API"],
         startDate: "2024", current: true,
       }],
       projects: [{
@@ -120,6 +122,7 @@ test("uses the model's personalized answer without appending a second profile ex
     firstName: "Sam", email: "applicant@example.test", skills: ["Python", "FastAPI"],
     experience: [{
       company: "Example Studio", jobTitle: "Backend Intern",
+      location: "Remote",
       responsibilities: ["Reduced backend latency by 35%.", "Joined the team in 2024."],
     }],
     projects: [{
@@ -141,6 +144,7 @@ test("uses the model's personalized answer without appending a second profile ex
           ],
           experiences: [{
             company: "Example Studio", jobTitle: "Backend Intern",
+            location: "Remote",
             responsibilities: ["Reduced backend latency by 35%.", "Joined the team in 2024."],
           }],
           projects: [{ title: "Inventory tracker", description: "Built a backend API and wrote 700 tests.", technologies: ["Python"] }],

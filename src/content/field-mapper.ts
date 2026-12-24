@@ -23,6 +23,8 @@ export const createFieldMapping = (
 ): FieldMapping => {
   const { firstName, lastName, links } = profile;
   const current = profile.experience.find(entry => entry.current);
+  const experience = { ...repeatable.experience[0] };
+  delete experience.employmentLocation;
   return {
     firstName,
     lastName,
@@ -30,7 +32,7 @@ export const createFieldMapping = (
     email: profile.email,
     phone: profile.phone,
     ...repeatable.education[0],
-    ...repeatable.experience[0],
+    ...experience,
     ...repeatable.projects[0],
     ...repeatable.certifications[0],
     skills: uniqueSkills(profile.skills).join(", "),

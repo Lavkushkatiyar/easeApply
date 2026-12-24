@@ -8,7 +8,7 @@ import { formFixtures } from "../support/form-fixtures.mjs";
 function button(label, form, disabled = false) {
   return {
     textContent: label,
-    closest: () => form,
+    closest: selector => selector === "form" ? form : null,
     isConnected: true,
     getAttribute: () => null,
     matches: () => disabled,

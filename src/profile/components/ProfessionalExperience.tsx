@@ -59,6 +59,12 @@ export function ProfessionalExperience({ experience, onChange }: ProfessionalExp
         {jobTitleSuggestions.map(title => <option key={title} value={title} />)}
       </datalist>
       <Input
+        id={`${id}-location`}
+        label="Location"
+        value={experience.location}
+        onChange={event => onChange({ ...experience, location: event.target.value })}
+      />
+      <Input
         id={`${id}-startDate`}
         label="Start date"
         {...profileDateProps(experience.startDate, { max: startDateMax })}
