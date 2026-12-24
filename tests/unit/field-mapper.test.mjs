@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mapFields } from "../../src/content/field-mapper.ts";
-import { createEducationEntry, createEmptyProfile } from "../../src/profile/profile.types.ts";
+import { createFieldMapping, mapFields } from "../../src/content/field-mapper.ts";
+import { createEducationEntry, createEmptyProfile, createExperienceEntry } from "../../src/profile/profile.types.ts";
 import { formFixtures } from "../support/form-fixtures.mjs";
 
 test("maps profile fields, passing a deduplicated skill list to combobox controls", context => {
@@ -27,6 +27,21 @@ test("does not fall back to the first saved entry in an extra section or fill re
     field("First name", section("References")),
   ], profile);
   assert.deepEqual(matches.map(match => match.value), ["College A"]);
+});
+
+test("does not expose an experience location through the global profile mapping", context => {
+  const { field, section } = formFixtures(context);
+  const profile = createEmptyProfile();
+  profile.experience = [
+    { ...createExperienceEntry(), location: "Bengaluru" },
+  ];
+  assert.equal(createFieldMapping(profile).employmentLocation, undefined);
+
+  const fields = [
+    field("Employment location", section("Work authorization")),
+    field("Location", section("Experience 1")),
+  ];
+  assert.deepEqual(mapFields(fields, profile).map(match => match.value), ["Bengaluru"]);
 });
 
 test("maps split and combined dates without inventing a month for a year-only record", context => {
