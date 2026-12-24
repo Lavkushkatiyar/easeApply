@@ -13,6 +13,7 @@ import {
     BLOCKED_QUESTIONS,
     CONTEXT_DEPENDENT_QUESTIONS,
 } from "./fact-question";
+import { getSectionType } from "./repeatable-mapper";
 
 const resolveAnswer = (
     field: DetectedField,
@@ -56,6 +57,8 @@ export const mapSavedFacts = async (
     const mapped: MappedField[] = [];
 
     for (const field of fields) {
+        if (getSectionType(field.element)) continue;
+
         const question = getFactQuestion(field);
 
         if (
