@@ -8,7 +8,7 @@ test("adds only the missing containers and does nothing on a second run", async 
   const fields = [field("School", section("Education 1")).element];
   const add = {
     textContent: "Add education",
-    closest: () => form,
+    closest: selector => selector === "form" ? form : null,
     isConnected: true,
     getAttribute: () => null,
     matches: () => false,
