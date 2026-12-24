@@ -150,7 +150,13 @@ export const sectionContainer = (element: DetectedField["element"]): Element | n
     return group ??
         element.closest("form") ?? element.parentElement;
 }
+export const getRecordIdentity = (
+    element: DetectedField["element"],
+): Element | string | null => {
+    const record = workdayRecord(element);
 
+    return record?.row ?? record?.id ?? sectionContainer(element);
+};
 export function sectionName(element: DetectedField["element"]): string {
     const record = workdayRecord(element);
     if (record) return record.name;
@@ -209,7 +215,7 @@ export const mapRepeatableFields = (
         const groups = formSections.get(section) ?? new Map<Element | string, number>();
         formSections.set(section, groups);
         const record = workdayRecord(field.element);
-        const identity = record?.row ?? record?.id ?? container;
+        const identity = getRecordIdentity(field.element) ?? container;
         const index = groups.get(identity) ?? record?.index ?? groups.size;
         groups.set(identity, index);
         values.set(field, entries[index]?.[key]);
